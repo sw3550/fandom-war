@@ -4,7 +4,11 @@ A deck-building card game about rival fan groups. Each player runs the fan club 
 
 The game treats fandom as a form of political mobilization. Players are fan leaders (粉头). They organize people, assign tasks, set the message, and pick the enemy. Alliances form and break as the game goes on.
 
-**Status** v0.3. A playable web version against AI opponents. All numbers are placeholders for playtesting.
+**Status** v0.4. A playable web version against AI opponents. All numbers are placeholders for playtesting.
+
+New in v0.4
+
+- Two ways to draw, chosen on the start screen. **每回合抽 5 张** draws 5 cards with a hand limit of 7. **补到 5 张** fills the hand up to 5, and anti-fans stay in your hand until you spend 1 person on each. See `docs/rules/03-round-flow.md` and decision 23.
 
 New in v0.3
 
@@ -54,13 +58,18 @@ After a change, run the simulator to check that games still end and nothing brea
 
 ```
 node tools/simulate.js 500 4
+node tools/simulate.js 500 4 refill
 ```
+
+The last argument picks the draw mode, `draw5` (the default) or `refill`.
 
 It needs Node 18 or newer. It prints average game length, how games ended, win rate by AI style and by seat, and average attacks per game.
 
-To see what a review record looks like without playing, run `node tools/record-sample.js 1 4 > sample.md`.
+To see what a review record looks like without playing, run `node tools/record-sample.js 1 4 refill > sample.md`.
 
-## Current test numbers (v0.3, 4 AI players, 400 games)
+## Current test numbers (v0.3 rules with 抽 5 张, 4 AI players, 400 games)
+
+For the 补到 5 张 numbers, see decision 23 in `docs/design-notes/decisions.md`.
 
 - Average game length is about 9.7 rounds (v0.2 was about 10.3)
 - About 89% of games end with someone holding 顶流 (v0.2 was about 80%). The rest hit the 12-round limit

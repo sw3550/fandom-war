@@ -51,3 +51,24 @@ A log of what was decided and the reason. Add new entries at the bottom.
 21. **Each game produces a review record, called 超话考古.** 考古 is fan slang for digging through old posts. The record lists every turn with the hand, money, market, and every choice made. It can be downloaded as a Markdown file for playtest notes. The name is set in one place in `js/record.js`.
 
 22. **The start screen has a 7-page how-to-play guide.** The rules quick reference was too short for a first game.
+
+## v0.4
+
+23. **Two ways to draw are being tested side by side.** Making anti-fans leave the hand at the end of the turn (decision 20) felt wrong. In real fandom, anti-fans do not go away by themselves. The idea came from Slimed in Slay the Spire, a junk card that costs energy to get rid of. Here people (人) play the part of energy. The goal is for anti-fans to take up draw slots. That only works if drawing fills the hand up to a number. Drawing a fixed 5 cards does not do it. So there are now two modes, chosen on the start screen.
+    - **每回合抽 5 张.** Draw 5, hand limit 7, anti-fans leave the hand at the end of the turn. Keeping cards is free.
+    - **补到 5 张.** Fill the hand up to 5. Anti-fans stay and block draws until you spend 1 person each. Keeping any card costs one new card.
+    Sanguosha (三国杀) has no junk cards in hand. Its closest effect is 兵粮寸断, which skips the draw phase.
+
+24. **In 补到 5 张, you always draw at least 1 card.** Without this, a hand full of cards you cannot play (for example 5 anti-fans and no people) would never change.
+
+AI test numbers, 500 games each, 4 players
+
+| | 抽 5 张 | 补到 5 张 |
+|---|---|---|
+| Average rounds | 9.6 | 9.5 |
+| Games ended by 顶流 | 90% | 95% |
+| Attacks per game | 6.7 | 4.6 |
+| Anti-fans handled with people, per game | 0 | 1.7 |
+| Win rate, climber / fighter / builder | 1.37 / 1.00 / 0.62 | 1.57 / 0.99 / 0.44 |
+
+With 3 players, attacks drop from 3.7 to 2.5 per game. Attacking costs more in 补到 5 张, as intended. The builder AI does worse, probably because it holds cards it will not play and draws fewer new ones.

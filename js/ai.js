@@ -103,16 +103,24 @@ export function aiTakeTurn(game, pid) {
   // 3. Split passerby fans between money and people.
   const lifts = game.eventIs('clean') ? 0 : p.hand.filter((c) => c.id === 'act_lift').length;
   let need = lifts;
+  if (game.drawMode === 'refill') need += p.hand.filter((c) => c.id === 'fan_anti').length;
   if (p.schedule) need += p.schedule.need + (game.rng() < 0.5 ? 1 : 0);
   while (has(p, 'fan_passerby')) {
     play(firstOf(p, 'fan_passerby'), { resource: p.people < need ? 'people' : 'money' });
   }
 
-  // 4. Follow the schedule if possible, keeping people for lift-and-trash.
+  // 4. Follow the schedule if possible, keeping people for lift-and-trash
+  //    and, in refill mode, for anti-fans stuck in hand.
+  const stuck = game.drawMode === 'refill' ? p.hand.filter((c) => c.id === 'fan_anti').length : 0;
   if (p.schedule) {
-    const spare = p.people - lifts;
+    const spare = p.people - lifts - stuck;
     if (spare >= p.schedule.need) game.commitPeople(pid, spare);
     else if (p.people >= p.schedule.need) game.commitPeople(pid, p.schedule.need);
+  }
+
+  // 4b. Refill mode. Spend spare people to get anti-fans out of the hand.
+  if (game.drawMode === 'refill') {
+    while (has(p, 'fan_anti') && p.people > lifts) play(firstOf(p, 'fan_anti'));
   }
 
   // 5. Materials.

@@ -1,7 +1,7 @@
 // Game rules. No DOM code here, so the same file runs in the browser and in Node.
 
 import {
-  CARDS, MARKET_ORDER, SCHEDULES, EVENTS, TIER_NAMES, TIER_CAPS, BASE_PAY, CONFIG,
+  CARDS, MARKET_ORDER, SCHEDULES, EVENTS, TIER_NAMES, TIER_CAPS, BASE_PAY, CONFIG, DRAW_MODES,
 } from './data.js';
 
 export function makeRng(seed) {
@@ -15,7 +15,8 @@ export function makeRng(seed) {
 }
 
 export class Game {
-  constructor({ players, seed = Date.now() }) {
+  constructor({ players, seed = Date.now(), drawMode = 'draw5' }) {
+    this.drawMode = DRAW_MODES[drawMode] ? drawMode : 'draw5';
     this.rng = makeRng(seed);
     this.n = players.length;
     this.caps = TIER_CAPS[this.n] || TIER_CAPS[4];
@@ -336,10 +337,12 @@ export class Game {
     if (p.mustDiscard > 0) return { ok: false, error: `先弃 ${p.mustDiscard} 张牌` };
     p.discard.push(...p.inPlay);
     p.inPlay = [];
-    // Anti-fans can't be kept. Holding them would take them out of the deck
-    // and make them hurt less.
-    p.discard.push(...p.hand.filter((c) => c.id === 'fan_anti'));
-    p.hand = p.hand.filter((c) => c.id !== 'fan_anti');
+    if (this.drawMode === 'draw5') {
+      // Anti-fans can't be kept. Holding them would take them out of the deck
+      // and make them hurt less.
+      p.discard.push(...p.hand.filter((c) => c.id === 'fan_anti'));
+      p.hand = p.hand.filter((c) => c.id !== 'fan_anti');
+    }
     if (this.turnRec) {
       this.turnRec.leftMoney = p.money;
       this.turnRec.leftPeople = p.people;
@@ -352,6 +355,13 @@ export class Game {
     const keptBefore = p.hand.map((c) => c.uid);
     p.money = 0;
     p.people = 0;
+    if (this.drawMode === 'refill') {
+      // Always draw at least 1, so a hand full of cards you can't play never locks up.
+      this.draw(p, Math.max(1, CONFIG.handSize - p.hand.length));
+      p.keptUids = keptBefore;
+      this.finishTurn(p);
+      return { ok: true };
+    }
     this.draw(p, CONFIG.handSize);
     p.keptUids = keptBefore;
     const extra = p.hand.length - CONFIG.handLimit;
@@ -470,7 +480,9 @@ export class Game {
   canPlay(pid, card) {
     const p = this.players[pid];
     switch (card.id) {
-      case 'fan_anti': return '黑粉不能打出';
+      case 'fan_anti':
+        if (this.drawMode !== 'refill') return '黑粉不能打出';
+        return p.people >= 1 ? null : '处理黑粉要 1 人';
       case 'act_chart': return p.money >= 1 ? null : '没有钱';
       case 'act_lift':
         if (this.eventIs('clean')) return '清朗行动，本轮不能拉踩';
@@ -505,6 +517,13 @@ export class Game {
     }
 
     p.hand.splice(i, 1);
+    if (card.id === 'fan_anti') {
+      // Refill mode only. Spend 1 person to move it to the discard pile.
+      p.people -= 1;
+      p.discard.push(card);
+      this.say(`${p.name} 花 1 人处理掉手里 1 个黑粉`, { who: pid });
+      return { ok: true };
+    }
     if (!isMaterial) p.inPlay.push(card);
     const label = card.story ? `${def.zh}「${card.story}」` : def.zh;
     if (def.cat === 'fan' || def.cat === 'action') {

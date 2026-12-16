@@ -107,6 +107,15 @@ export const EVENTS = [
   { id: 'festival', zh: '粉丝节', text: '本轮你的回合里，可以免费清掉 1 张黑粉' },
 ];
 
+// Two ways to draw at the end of a turn. Both are being playtested.
+//   draw5   draw 5 new cards, then discard down to handLimit. Anti-fans can't be kept.
+//   refill  draw until you hold handSize. Anti-fans stay in hand until handled
+//           (1 person each) or cleared by charity.
+export const DRAW_MODES = {
+  draw5: { zh: '每回合抽 5 张', short: '抽 5 张，手牌上限 7，黑粉回合结束自动弃掉' },
+  refill: { zh: '补到 5 张', short: '手牌补到 5 张（至少抽 1 张），黑粉赖在手里占位置，花 1 人才能处理掉' },
+};
+
 export const AI_STYLES = {
   climber: '冲榜型',
   fighter: '搞事型',

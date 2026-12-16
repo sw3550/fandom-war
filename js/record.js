@@ -1,11 +1,13 @@
 // Turns a finished (or unfinished) game into a Markdown review file.
 // No DOM code here, so tools/record-sample.js can run it in Node.
 
-import { CARDS, TIER_NAMES, AI_STYLES, CONFIG } from './data.js';
+import {
+  CARDS, TIER_NAMES, AI_STYLES, CONFIG, DRAW_MODES,
+} from './data.js';
 
 // The name shown on screen and in the file. Change it here.
 export const RECORD_NAME = '超话考古';
-export const RULES_VERSION = 'v0.3';
+export const RULES_VERSION = 'v0.4';
 
 // "路人粉 ×3、打榜" from a list of labels. Kept cards are marked.
 function groupCards(items) {
@@ -43,7 +45,8 @@ export function recordMarkdown(game, date = new Date()) {
   const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
   L.push(`# ${RECORD_NAME} · 粉圈战争 ${day}`);
   L.push('');
-  L.push(`- **规则版本** ${RULES_VERSION}（手牌上限 ${CONFIG.handLimit}）`);
+  L.push(`- **规则版本** ${RULES_VERSION}`);
+  L.push(`- **抽牌规则** ${DRAW_MODES[game.drawMode].zh}。${DRAW_MODES[game.drawMode].short}`);
   L.push(`- **玩家** ${game.players.map((p) => `${p.name}（${playerTag(p)}）`).join('，')}`);
   if (game.result) {
     const r = game.result;
@@ -54,7 +57,7 @@ export function recordMarkdown(game, date = new Date()) {
     L.push(`- **结果** 还没打完，记录到第 ${game.round} 轮`);
   }
   L.push('');
-  L.push('「（留）」是上回合没打、留在手里的牌。');
+  L.push('「（留）」是上回合留在手里的牌。');
   L.push('');
 
   for (const r of game.record.rounds) {

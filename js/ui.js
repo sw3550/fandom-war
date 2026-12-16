@@ -7,7 +7,7 @@ import {
   recordMarkdown, recordFileName, RECORD_NAME, RULES_VERSION,
 } from './record.js';
 import {
-  CARDS, MARKET_ORDER, TIER_NAMES, CONFIG, AI_STYLES,
+  CARDS, MARKET_ORDER, TIER_NAMES, CONFIG, AI_STYLES, DRAW_MODES,
 } from './data.js';
 
 const app = document.getElementById('app');
@@ -21,7 +21,7 @@ const ME = 0;
 let modal = null; // { title, options: [{label, sub, value}], onPick }
 let speed = '中';
 let aiTimer = null;
-let setup = { name: '我家爱豆', ais: 3 };
+let setup = { name: '我家爱豆', ais: 3, drawMode: 'draw5' };
 let showRules = false;
 let hideOver = false;
 let guidePage = null; // index into GUIDE while the guide is open
@@ -53,6 +53,9 @@ function renderSetup() {
     <div class="row">电脑对手
       ${[2, 3, 4].map((k) => `<button class="pill ${setup.ais === k ? 'on' : ''}" data-act="ais" data-n="${k}">${k} 家</button>`).join('')}
     </div>
+    <div class="modes">抽牌规则 <small class="muted">两种都在试，挑一种玩</small>
+      ${Object.entries(DRAW_MODES).map(([id, m]) => `<button class="mode ${setup.drawMode === id ? 'on' : ''}" data-act="mode" data-mode="${id}"><b>${m.zh}</b><small>${m.short}</small></button>`).join('')}
+    </div>
     <button class="big" data-act="start">开始</button>
     <p class="hint">规则全文在 <a href="${RULES_URL}" target="_blank" rel="noopener">GitHub 的 docs 文件夹</a>。游戏里点右上角“规则”可以看速查。打完一局可以下载「${RECORD_NAME}」，记下每家每一轮的手牌和选择，拿来复盘。</p>
   </div>
@@ -65,7 +68,7 @@ function guideHTML() {
   return `<div class="overlay"><div class="dialog guide">
     <div class="muted small">怎么玩 · ${guidePage + 1}/${GUIDE.length}</div>
     <h3>${g.title}</h3>
-    ${g.html}
+    ${g.html(game ? game.drawMode : setup.drawMode)}
     <div class="guide-nav">
       <button data-act="guide-prev" ${guidePage === 0 ? 'disabled' : ''}>上一页</button>
       <span class="dots">${GUIDE.map((_, i) => `<i class="${i === guidePage ? 'on' : ''}"></i>`).join('')}</span>
@@ -85,7 +88,7 @@ function startGame() {
   names.forEach((name, i) => {
     players.push({ name, isAI: true, style: styles[(i + offset) % styles.length] });
   });
-  game = new Game({ players, seed: Date.now() });
+  game = new Game({ players, seed: Date.now(), drawMode: setup.drawMode });
   modal = null;
   hideOver = false;
   showRecord = false;
@@ -122,7 +125,7 @@ function render() {
   const myTurn = !game.over && game.current === ME;
   app.innerHTML = `
   <header class="top">
-    <div><b>粉圈战争</b> · 第 ${game.round}/${CONFIG.maxRounds} 轮</div>
+    <div><b>粉圈战争</b> · 第 ${game.round}/${CONFIG.maxRounds} 轮 <span class="tag">${DRAW_MODES[game.drawMode].zh}</span></div>
     <div class="top-btns">
       <select data-act="speed" aria-label="电脑速度">${Object.keys(SPEEDS).map((s) => `<option ${s === speed ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <button data-act="rules">规则</button>
@@ -242,7 +245,7 @@ function cardHTML(card, clickable, opts = {}) {
   return `<div class="card cat-${d.cat} ${clickable ? 'click' : ''} ${opts.selected ? 'sel' : ''}" ${clickable ? `data-act="${act}" data-uid="${card.uid}"` : ''}>
     <div class="c-name">${d.zh}${kept}</div>
     ${card.story ? `<div class="c-story">「${esc(card.story)}」</div>` : ''}
-    <div class="c-text">${d.text}</div>
+    <div class="c-text">${card.id === 'fan_anti' && game && game.drawMode === 'refill' ? '赖在手里占位置。花 1 人点它处理掉' : d.text}</div>
   </div>`;
 }
 
@@ -286,12 +289,21 @@ function meHTML(me, myTurn) {
         ${game.eventIs('festival') && !me.festivalUsed ? '<button data-act="festival">粉丝节清 1 黑粉</button>' : ''}
       </div>`;
   }
+  let drawHint = '';
+  if (myTurn && game.drawMode === 'refill') {
+    const left = me.hand.length;
+    const next = Math.max(1, CONFIG.handSize - left);
+    drawHint = `<p class="hint">结束回合后手牌补到 ${CONFIG.handSize} 张。现在手里 ${left} 张，会抽 ${next} 张新牌。</p>`;
+  } else if (myTurn) {
+    drawHint = `<p class="hint">结束回合后再抽 ${CONFIG.handSize} 张，超过 ${CONFIG.handLimit} 张要弃牌。黑粉会自动弃掉。</p>`;
+  }
   const who = game.over ? '游戏结束' : (myTurn ? '你的回合 · 点手牌打出，再去市场买牌' : `等 ${esc(game.cur.name)} 行动…`);
   return `<section class="panel me-panel ${myTurn ? 'active' : ''}">
     <h3>${who}</h3>
     ${controls}
     <div class="hand">${hand}</div>
     ${inPlay}
+    ${drawHint}
     ${myTurn ? '<button class="big end" data-act="end">结束回合</button>' : ''}
     <details><summary>我的牌组（${game.allCards(me).length} 张）</summary>${deckSummary(me)}</details>
   </section>`;
@@ -360,7 +372,9 @@ function rulesHTML() {
       <li>打出手牌。粉丝牌给钱或人。行动牌和料照牌上写的做。</li>
       <li>把人派到通告上，派够数就算跟进。同类型通告派人最多的一家额外 +2 热度。</li>
       <li>用剩下的钱去市场买牌，买到的牌进弃牌堆。</li>
-      <li>结束回合，打出的牌进弃牌堆，没打的牌留在手里，再抽 5 张。抽完手牌超过 ${CONFIG.handLimit} 张，自己挑牌弃到 ${CONFIG.handLimit} 张。黑粉不能留。没用完的钱和人作废。</li>
+      ${game.drawMode === 'refill'
+    ? `<li>结束回合，打出的牌进弃牌堆，没打的牌留在手里，手牌补到 ${CONFIG.handSize} 张，至少抽 1 张。黑粉也会留在手里占位置，花 1 人点它处理掉。没用完的钱和人作废。</li>`
+    : `<li>结束回合，打出的牌进弃牌堆，没打的牌留在手里，再抽 ${CONFIG.handSize} 张。抽完手牌超过 ${CONFIG.handLimit} 张，自己挑牌弃到 ${CONFIG.handLimit} 张。黑粉不能留。没用完的钱和人作废。</li>`}
       <li>热度到 10 升一级，升级后热度归 0。掉到 0 以下降一级，热度变 5。二线、一线、顶流有名额。</li>
       <li>拉踩和黑料会让你吸黑粉，黑粉是废牌。用公益清掉。</li>
       <li>控评组在别人回合时留在你手里，会自动挡下一张小黑料或大黑料。</li>
@@ -434,6 +448,7 @@ app.addEventListener('click', (ev) => {
   switch (act) {
     case 'ais': setup.ais = Number(el.dataset.n); setup.name = document.getElementById('idol-name').value; render(); break;
     case 'start': startGame(); break;
+    case 'mode': setup.drawMode = el.dataset.mode; setup.name = document.getElementById('idol-name').value; render(); break;
     case 'restart':
       if (game && !game.over && !confirm('放弃这局重新开始？')) return;
       clearTimeout(aiTimer); game = null; modal = null; hideOver = false; showRecord = false; render(); break;

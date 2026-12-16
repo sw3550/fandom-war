@@ -26,6 +26,17 @@ Starting with the first player and going clockwise, each player takes one full t
    - Draw 5 new cards. If your deck runs out, shuffle your discard pile to make a new deck.
    - **Hand limit.** If you now hold more than 7 cards, choose cards to discard until you hold 7.
 
+### Variant under test. Refill to 5 (补到 5 张)
+
+Choose one way to draw before the game starts. The steps above are the main rule (每回合抽 5 张). This variant changes the clean-up step.
+
+- Cards you did not play stay in your hand. **Anti-fans stay too.**
+- Draw until you hold 5 cards. Always draw at least 1 card, even if you already hold 5 or more.
+- There is no hand limit.
+- During your turn, you may spend 1 person to handle an anti-fan in your hand. Put it in your discard pile. Charity still removes anti-fans from the game.
+
+In this variant every card you hold takes the place of a new card. Anti-fans clog your hand until you spend people on them, so attacking costs more.
+
 Heat changes take effect at once. Check status changes as soon as heat crosses 10 or drops below 0 (see `04-heat-and-tiers.md`).
 
 ## Phase 4. Settle schedules

@@ -8,7 +8,7 @@ After a game in the digital version, open 超话考古 and download the record. 
 
 ## Game YYYY-MM-DD
 
-- **Rules version**
+- **Rules version** (and draw mode, 抽 5 张 or 补到 5 张)
 - **Players** (how many, who)
 - **Rounds played**
 - **Winner and how they won**
