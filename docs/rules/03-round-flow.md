@@ -20,7 +20,11 @@ Starting with the first player and going clockwise, each player takes one full t
    - Action cards and materials do what they say.
    - To follow your schedule, place people tokens on your schedule card. You need at least the number it shows. You may place extra people. Extra people help you win the schedule contest in Phase 4.
 3. **Buy cards.** Spend any money you have left to buy cards from the market. You may buy as many as you can pay for. Bought cards go to your discard pile.
-4. **Clean up.** Put all played cards and the rest of your hand in your discard pile. Unspent money and people are lost. Materials you played leave the game instead of going to the discard pile. Draw 5 new cards. If your deck runs out, shuffle your discard pile to make a new deck.
+4. **Clean up.** Put all played cards in your discard pile. Materials you played leave the game instead. Unspent money and people are lost.
+   - Cards you did not play stay in your hand. You can save them for a later turn.
+   - Anti-fans (黑粉) cannot be kept. Put any anti-fans in your hand in your discard pile.
+   - Draw 5 new cards. If your deck runs out, shuffle your discard pile to make a new deck.
+   - **Hand limit.** If you now hold more than 7 cards, choose cards to discard until you hold 7.
 
 Heat changes take effect at once. Check status changes as soon as heat crosses 10 or drops below 0 (see `04-heat-and-tiers.md`).
 

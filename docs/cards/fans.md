@@ -11,7 +11,7 @@ Fan cards give money (钱) or people (人) for the turn they are played. Some ha
 | Big Fan | 大粉 | 5 | 8 | Gain 1 person. Draw 2 cards. |
 | Comment Squad | 控评组 | 3 | 8 | Gain 1 person. **Defense** When a rival plays a 小黑料 or 大黑料 on you, you may discard this card from your hand to cancel it. The attacker still gains their anti-fan. |
 | Sasaeng | 私生 | 2 | 6 | Roll a die. On 3–6, take a 小红料 or 小黑料 from the market into your hand for free. On 1–2, you are exposed. Lose 3 heat and gain 1 anti-fan. |
-| Anti-fan | 黑粉 | — | not for sale (30) | No effect. It only takes up space in your hand. |
+| Anti-fan | 黑粉 | — | not for sale (30) | No effect. It only takes up space in your hand. It cannot be kept in your hand at the end of your turn. |
 
 ## Notes
 

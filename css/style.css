@@ -175,6 +175,36 @@ details { margin-top: 6px; font-size: 13px; }
 .rules ol { padding-left: 20px; font-size: 14px; }
 .rules li { margin-bottom: 4px; }
 
+/* guide */
+.guide-btn { display: block; width: 100%; margin: 8px 0; padding: 10px; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.guide { max-width: 480px; }
+.guide p, .guide li { font-size: 14px; }
+.guide ol, .guide ul { padding-left: 20px; }
+.guide li { margin-bottom: 6px; }
+.guide-nav { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; }
+.guide-nav .dots { display: flex; gap: 5px; }
+.guide-nav .dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+.guide-nav .dots i.on { background: var(--accent); }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+button.link { border: none; background: none; padding: 4px 0; color: var(--accent); text-decoration: underline; }
+.dialog > button.link { display: block; margin: 8px auto 0; }
+.c-fan { color: var(--fan); }
+.c-action { color: var(--action); }
+.c-red { color: var(--red); }
+.c-black { color: var(--black); }
+.c-anti { color: var(--anti); }
+
+/* kept cards and discarding */
+.kept { margin-left: 4px; font-size: 10px; font-weight: normal; padding: 0 4px; border-radius: 6px; background: #fff3c4; color: #8a6400; vertical-align: middle; }
+.card.sel { opacity: .5; outline: 3px solid var(--ink); outline-offset: -1px; }
+
+/* record */
+.record { max-width: 760px; }
+.record-text {
+  white-space: pre-wrap; word-break: break-word; font-size: 12px; line-height: 1.5;
+  background: #faf6f8; border: 1px solid var(--line); border-radius: 8px; padding: 10px; max-height: 60vh; overflow-y: auto;
+}
+
 .toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30;
   background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 20px; font-size: 14px;

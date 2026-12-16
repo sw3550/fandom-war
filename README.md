@@ -4,7 +4,13 @@ A deck-building card game about rival fan groups. Each player runs the fan club 
 
 The game treats fandom as a form of political mobilization. Players are fan leaders (粉头). They organize people, assign tasks, set the message, and pick the enemy. Alliances form and break as the game goes on.
 
-**Status** v0.2. A playable web version against AI opponents. All numbers are placeholders for playtesting.
+**Status** v0.3. A playable web version against AI opponents. All numbers are placeholders for playtesting.
+
+New in v0.3
+
+- Unplayed cards stay in your hand. After drawing at the end of your turn, discard down to 7 cards. Anti-fans cannot be kept.
+- A how-to-play guide on the start screen (第一次玩？先看怎么玩).
+- **超话考古**, a review record of the whole game. It lists every turn of every player, with the hand, money, market and each choice. Open it from the top bar or the end screen and download it as a `.md` file.
 
 ## Play
 
@@ -25,9 +31,12 @@ fandom-war/
 │   ├── data.js         every card, schedule, event and number
 │   ├── engine.js       the rules (no screen code, runs in Node too)
 │   ├── ai.js           AI opponents
+│   ├── record.js       builds the 超话考古 review record
+│   ├── guide.js        the how-to-play pages
 │   └── ui.js           draws the screen and handles clicks
 ├── tools/
-│   └── simulate.js     runs many AI-only games and prints summary numbers
+│   ├── simulate.js     runs many AI-only games and prints summary numbers
+│   └── record-sample.js  prints the review record of one AI-only game
 └── docs/
     ├── rules/          the full rules, in order
     ├── cards/          every card with cost and effect
@@ -49,14 +58,18 @@ node tools/simulate.js 500 4
 
 It needs Node 18 or newer. It prints average game length, how games ended, win rate by AI style and by seat, and average attacks per game.
 
-## Current test numbers (v0.2, 4 AI players, 400 games)
+To see what a review record looks like without playing, run `node tools/record-sample.js 1 4 > sample.md`.
 
-- Average game length is about 10 rounds
-- About 80% of games end with someone holding 顶流. The rest hit the 12-round limit
-- About 8 attacks per game
-- The climber AI wins most often. This may mean chart voting is too strong, or it may only mean the other AIs play badly
+## Current test numbers (v0.3, 4 AI players, 400 games)
+
+- Average game length is about 9.7 rounds (v0.2 was about 10.3)
+- About 89% of games end with someone holding 顶流 (v0.2 was about 80%). The rest hit the 12-round limit
+- About 7 attacks per game (v0.2 was about 8)
+- The climber AI still wins most often, but less than before. This may mean chart voting is too strong, or it may only mean the other AIs play badly
+- The AI plays almost every card it can, so it rarely holds cards or hits the hand limit. These numbers say little about how the hand limit feels for a human player
 
 ## Differences from the paper rules
 
 - Comment Squad blocks automatically if it is in your hand.
 - The AI never lifts a rival with Lift-and-Trash. It always lifts itself.
+- When the AI must discard, it throws away its weakest cards first (anti-fans, then passerby fans, then chart voting).

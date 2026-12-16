@@ -2,6 +2,8 @@
 
 Copy the template below for each test game.
 
+After a game in the digital version, open 超话考古 and download the record. Save it next to this file (for example `playtest-records/2026-12-15.md`) and link to it from the entry below.
+
 ---
 
 ## Game YYYY-MM-DD
@@ -10,6 +12,7 @@ Copy the template below for each test game.
 - **Players** (how many, who)
 - **Rounds played**
 - **Winner and how they won**
+- **超话考古 record** (link to the downloaded file)
 
 ### What happened
 

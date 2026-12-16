@@ -67,6 +67,22 @@ function chooseBuy(game, p) {
   return wish.find(can) || null;
 }
 
+// How much an AI wants to keep a card when it must discard. Higher is kept.
+const KEEP_VALUE = {
+  fan_anti: 0, fan_passerby: 1, act_chart: 2, fan_sasaeng: 3, act_charity: 3,
+  mat_red_s: 4, mat_black_s: 4, fan_squad: 5, fan_data: 5, fan_fansite: 5, act_lift: 5,
+  fan_spender: 6, fan_bigfan: 6, mat_red_m: 7, mat_black_m: 7, mat_red_l: 9, mat_black_l: 9,
+};
+
+export function aiDiscard(game, pid) {
+  const p = game.players[pid];
+  if (p.mustDiscard <= 0) return;
+  const antis = game.antiCount(p);
+  const value = (c) => (c.id === 'act_charity' && antis >= 2 ? 5 : KEEP_VALUE[c.id] ?? 3);
+  const out = p.hand.slice().sort((a, b) => value(a) - value(b)).slice(0, p.mustDiscard);
+  game.discardExcess(pid, out.map((c) => c.uid));
+}
+
 export function aiTakeTurn(game, pid) {
   const p = game.players[pid];
   if (game.over || game.current !== pid) return;
@@ -137,5 +153,6 @@ export function aiTakeTurn(game, pid) {
     game.buy(pid, id);
   }
 
-  game.endTurn(pid);
+  const res = game.endTurn(pid);
+  if (res.mustDiscard) aiDiscard(game, pid);
 }

@@ -21,6 +21,10 @@ export class Game {
     this.caps = TIER_CAPS[this.n] || TIER_CAPS[4];
     this.uid = 0;
     this.log = [];
+    // Turn-by-turn record for reviewing a game afterwards (see record.js).
+    this.record = { rounds: [] };
+    this.turnRec = null;
+    this.settling = false;
     this.waitCounter = 0;
     this.over = false;
     this.result = null;
@@ -37,6 +41,8 @@ export class Game {
       schedule: null, committed: 0,
       dataBoost: false, fansitePending: 0, festivalUsed: false,
       waitingSince: null,
+      mustDiscard: 0,
+      keptUids: [],
       // Rivals who have taken a turn since this idol reached 顶流.
       topWitness: [],
     }));
@@ -95,6 +101,24 @@ export class Game {
 
   say(text, extra = {}) {
     this.log.push({ round: this.round, text, ...extra });
+    const r = this.record.rounds[this.record.rounds.length - 1];
+    if (this.turnRec) this.turnRec.actions.push(text);
+    else if (r && this.settling) r.settle.push(text);
+    else if (r && extra.kind === 'end') r.settle.push(text);
+  }
+
+  // A line for the review record only, not the on-screen feed.
+  note(text) {
+    if (this.turnRec) this.turnRec.actions.push(text);
+  }
+
+  label(card) {
+    const d = CARDS[card.id];
+    return card.story ? `${d.zh}「${card.story}」` : d.zh;
+  }
+
+  marketSnapshot() {
+    return MARKET_ORDER.map((id) => ({ id, left: this.marketCount(id) }));
   }
 
   draw(p, k) {
@@ -257,6 +281,13 @@ export class Game {
     if (!this.eventIs('offseason')) {
       this.say(`通告：${this.players.map((p) => `${p.name}·${p.schedule.zh}`).join('，')}`);
     }
+    this.record.rounds.push({
+      round: this.round,
+      event: { ...this.event },
+      schedules: this.players.map((p) => (p.schedule ? { ...p.schedule } : null)),
+      turns: [],
+      settle: [],
+    });
     this.startTurn();
   }
 
@@ -279,27 +310,92 @@ export class Game {
     p.festivalUsed = false;
     p.inPlay = [];
     this.say(`${p.name} 的回合${p.money ? `（底薪 ${p.money} 钱）` : ''}`, { who: p.id, kind: 'turn' });
+    this.turnRec = {
+      pid: p.id,
+      tier: p.tier,
+      heat: p.heat,
+      antis: this.antiCount(p),
+      deckSize: this.allCards(p).length,
+      basePay: p.money,
+      hand: p.hand.map((c) => ({ label: this.label(c), kept: p.keptUids.includes(c.uid) })),
+      market: this.marketSnapshot(),
+      actions: [],
+      leftMoney: 0,
+      leftPeople: 0,
+      kept: [],
+      discarded: [],
+    };
   }
 
+  // End of turn: played cards go to the discard pile, unplayed cards stay in
+  // hand, unspent money and people are lost, then draw. If the hand is now over
+  // the limit, the turn waits for discardExcess() before moving on.
   endTurn(pid) {
     const p = this.players[pid];
     if (this.over || pid !== this.current) return { ok: false, error: '不是你的回合' };
-    p.discard.push(...p.hand, ...p.inPlay);
-    p.hand = [];
+    if (p.mustDiscard > 0) return { ok: false, error: `先弃 ${p.mustDiscard} 张牌` };
+    p.discard.push(...p.inPlay);
     p.inPlay = [];
+    // Anti-fans can't be kept. Holding them would take them out of the deck
+    // and make them hurt less.
+    p.discard.push(...p.hand.filter((c) => c.id === 'fan_anti'));
+    p.hand = p.hand.filter((c) => c.id !== 'fan_anti');
+    if (this.turnRec) {
+      this.turnRec.leftMoney = p.money;
+      this.turnRec.leftPeople = p.people;
+      this.turnRec.kept = p.hand.map((c) => this.label(c));
+    }
+    if (p.money > 0 || p.people > 0) {
+      const lost = [p.money ? `${p.money} 钱` : '', p.people ? `${p.people} 人` : ''].filter(Boolean).join('、');
+      this.say(`${p.name} 没用完的 ${lost} 作废`, { who: p.id });
+    }
+    const keptBefore = p.hand.map((c) => c.uid);
     p.money = 0;
     p.people = 0;
     this.draw(p, CONFIG.handSize);
+    p.keptUids = keptBefore;
+    const extra = p.hand.length - CONFIG.handLimit;
+    if (extra > 0) {
+      p.mustDiscard = extra;
+      return { ok: true, mustDiscard: extra };
+    }
+    this.finishTurn(p);
+    return { ok: true };
+  }
+
+  discardExcess(pid, uids) {
+    const p = this.players[pid];
+    if (this.over || pid !== this.current) return { ok: false, error: '不是你的回合' };
+    if (p.mustDiscard <= 0) return { ok: false, error: '不需要弃牌' };
+    const unique = [...new Set(uids)];
+    if (unique.length !== p.mustDiscard) return { ok: false, error: `要弃 ${p.mustDiscard} 张` };
+    if (!unique.every((u) => p.hand.some((c) => c.uid === u))) return { ok: false, error: '手里没有这张牌' };
+    const out = p.hand.filter((c) => unique.includes(c.uid));
+    p.hand = p.hand.filter((c) => !unique.includes(c.uid));
+    p.discard.push(...out);
+    p.mustDiscard = 0;
+    p.keptUids = p.keptUids.filter((u) => !unique.includes(u));
+    const names = out.map((c) => this.label(c));
+    if (this.turnRec) this.turnRec.discarded = names;
+    this.say(`${p.name} 手牌超过 ${CONFIG.handLimit} 张，弃掉 ${out.length} 张`, { who: p.id });
+    this.finishTurn(p);
+    return { ok: true };
+  }
+
+  finishTurn(p) {
+    const r = this.record.rounds[this.record.rounds.length - 1];
+    if (this.turnRec && r) r.turns.push(this.turnRec);
+    this.turnRec = null;
     this.step += 1;
     if (this.step < this.n) {
       this.startTurn();
     } else {
       this.settle();
     }
-    return { ok: true };
   }
 
   settle() {
+    this.settling = true;
     const gala = this.eventIs('gala') ? 1 : 0;
     const followers = this.players.filter((p) => this.followed(p));
     for (const p of this.players) {
@@ -338,11 +434,14 @@ export class Game {
       this.finish(winners.map((p) => p.id), 'limit');
       return;
     }
+    this.settling = false;
     this.first = (this.first + 1) % this.n;
     this.startRound();
   }
 
   finish(ids, reason) {
+    this.settling = false;
+    this.turnRec = null;
     this.over = true;
     this.result = { winners: ids, reason, round: this.round };
   }
@@ -352,6 +451,7 @@ export class Game {
   check(pid) {
     if (this.over) return '游戏已结束';
     if (pid !== this.current) return '不是你的回合';
+    if (this.players[pid].mustDiscard > 0) return `先弃 ${this.players[pid].mustDiscard} 张牌`;
     return null;
   }
 
@@ -407,6 +507,12 @@ export class Game {
     p.hand.splice(i, 1);
     if (!isMaterial) p.inPlay.push(card);
     const label = card.story ? `${def.zh}「${card.story}」` : def.zh;
+    if (def.cat === 'fan' || def.cat === 'action') {
+      let how = '';
+      if (card.id === 'fan_passerby') how = opts.resource === 'people' ? '，换 1 人' : '，换 1 钱';
+      if (card.id === 'act_chart') how = `，花 ${Math.max(1, Math.min(Math.min(3, p.money), opts.amount ?? 3))} 钱`;
+      this.note(`打出${label}${how}`);
+    }
 
     switch (card.id) {
       case 'fan_passerby':
@@ -530,6 +636,7 @@ export class Game {
     const was = this.followed(p);
     p.people -= k;
     p.committed += k;
+    this.note(`派 ${k} 人到通告，共派了 ${p.committed} 人`);
     if (!was && this.followed(p)) {
       this.say(`${p.name} 跟进通告「${p.schedule.zh}」`, { who: pid });
       if (p.fansitePending > 0) {

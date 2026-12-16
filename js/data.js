@@ -15,6 +15,9 @@ export const BASE_PAY = [0, 1, 2, 2];
 
 export const CONFIG = {
   handSize: 5,
+  // Unplayed cards stay in hand. After drawing at the end of a turn,
+  // a player with more than this many cards discards down to it.
+  handLimit: 7,
   heatToPromote: 10,
   heatAfterPromote: 0,
   heatAfterDemote: 5,

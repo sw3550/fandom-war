@@ -1,6 +1,6 @@
 {
   "name": "fandom-war",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "Deck-building card game about rival fan groups. Play against AI in the browser.",

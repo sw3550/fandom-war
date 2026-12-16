@@ -2,6 +2,10 @@
 
 import { Game } from './engine.js';
 import { aiTakeTurn } from './ai.js';
+import { GUIDE } from './guide.js';
+import {
+  recordMarkdown, recordFileName, RECORD_NAME, RULES_VERSION,
+} from './record.js';
 import {
   CARDS, MARKET_ORDER, TIER_NAMES, CONFIG, AI_STYLES,
 } from './data.js';
@@ -20,6 +24,9 @@ let aiTimer = null;
 let setup = { name: '我家爱豆', ais: 3 };
 let showRules = false;
 let hideOver = false;
+let guidePage = null; // index into GUIDE while the guide is open
+let showRecord = false;
+let discardSel = new Set();
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -37,8 +44,9 @@ function toast(msg) {
 function renderSetup() {
   app.innerHTML = `
   <div class="setup">
-    <h1>粉圈战争 <small>v0.1 试玩</small></h1>
+    <h1>粉圈战争 <small>${RULES_VERSION} 试玩</small></h1>
     <p>你是一家粉丝的粉头。招人、打榜、放料、拉踩，把自家爱豆推上顶流。</p>
+    <button class="guide-btn" data-act="guide">第一次玩？先看怎么玩</button>
     <label>你家爱豆的名字
       <input id="idol-name" maxlength="8" value="${esc(setup.name)}">
     </label>
@@ -46,8 +54,25 @@ function renderSetup() {
       ${[2, 3, 4].map((k) => `<button class="pill ${setup.ais === k ? 'on' : ''}" data-act="ais" data-n="${k}">${k} 家</button>`).join('')}
     </div>
     <button class="big" data-act="start">开始</button>
-    <p class="hint">规则全文在 <a href="${RULES_URL}" target="_blank" rel="noopener">GitHub 的 docs 文件夹</a>。游戏里点右上角“规则”可以看速查。</p>
-  </div>`;
+    <p class="hint">规则全文在 <a href="${RULES_URL}" target="_blank" rel="noopener">GitHub 的 docs 文件夹</a>。游戏里点右上角“规则”可以看速查。打完一局可以下载「${RECORD_NAME}」，记下每家每一轮的手牌和选择，拿来复盘。</p>
+  </div>
+  ${guidePage !== null ? guideHTML() : ''}`;
+}
+
+function guideHTML() {
+  const g = GUIDE[guidePage];
+  const last = guidePage === GUIDE.length - 1;
+  return `<div class="overlay"><div class="dialog guide">
+    <div class="muted small">怎么玩 · ${guidePage + 1}/${GUIDE.length}</div>
+    <h3>${g.title}</h3>
+    ${g.html}
+    <div class="guide-nav">
+      <button data-act="guide-prev" ${guidePage === 0 ? 'disabled' : ''}>上一页</button>
+      <span class="dots">${GUIDE.map((_, i) => `<i class="${i === guidePage ? 'on' : ''}"></i>`).join('')}</span>
+      ${last ? '<button data-act="guide-close" class="primary">看完了</button>' : '<button data-act="guide-next" class="primary">下一页</button>'}
+    </div>
+    ${last ? '' : '<button class="link" data-act="guide-close">先不看了</button>'}
+  </div></div>`;
 }
 
 function startGame() {
@@ -63,6 +88,8 @@ function startGame() {
   game = new Game({ players, seed: Date.now() });
   modal = null;
   hideOver = false;
+  showRecord = false;
+  discardSel = new Set();
   render();
   runAI();
 }
@@ -73,7 +100,12 @@ function runAI() {
   clearTimeout(aiTimer);
   if (!game || game.over) { render(); return; }
   if (game.cur.isAI) {
-    aiTimer = setTimeout(() => {
+    aiTimer = setTimeout(function tick() {
+      // Wait while a dialog is open, so it doesn't jump around.
+      if (showRecord || showRules || guidePage !== null) {
+        aiTimer = setTimeout(tick, 400);
+        return;
+      }
       aiTakeTurn(game, game.current);
       render();
       runAI();
@@ -94,6 +126,7 @@ function render() {
     <div class="top-btns">
       <select data-act="speed" aria-label="电脑速度">${Object.keys(SPEEDS).map((s) => `<option ${s === speed ? 'selected' : ''}>${s}</option>`).join('')}</select>
       <button data-act="rules">规则</button>
+      <button data-act="record">${RECORD_NAME}</button>
       <button data-act="restart">重开</button>
     </div>
   </header>
@@ -111,7 +144,44 @@ function render() {
   </div>
   ${game.over && !hideOver ? overHTML() : ''}
   ${modal ? modalHTML() : ''}
-  ${showRules ? rulesHTML() : ''}`;
+  ${showRules ? rulesHTML() : ''}
+  ${showRecord ? recordHTML() : ''}
+  ${guidePage !== null ? guideHTML() : ''}`;
+}
+
+function recordHTML() {
+  const text = recordMarkdown(game);
+  return `<div class="overlay"><div class="dialog record">
+    <h3>${RECORD_NAME}</h3>
+    <p class="muted small">这一局每家每一轮的手牌、钱和人、市场，以及做了什么。下载下来是 .md 文件，可以直接贴进 playtest-log。${game.over ? '' : '这局还没打完，现在下载的是到目前为止的记录。'}</p>
+    <div class="btns">
+      <button class="primary" data-act="record-download">下载 .md</button>
+      <button data-act="record-copy">复制全文</button>
+      <button data-act="record-close">关闭</button>
+    </div>
+    <pre class="record-text">${esc(text)}</pre>
+  </div></div>`;
+}
+
+function downloadRecord() {
+  const blob = new Blob([recordMarkdown(game)], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = recordFileName();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function copyRecord() {
+  try {
+    await navigator.clipboard.writeText(recordMarkdown(game));
+    toast('复制好了');
+  } catch (e) {
+    toast('复制不了，请用下载');
+  }
 }
 
 function eventHTML() {
@@ -165,17 +235,34 @@ function logHTML() {
   return `<section class="panel log"><h3>动态</h3><ul>${items}</ul></section>`;
 }
 
-function cardHTML(card, clickable) {
+function cardHTML(card, clickable, opts = {}) {
   const d = CARDS[card.id];
-  return `<div class="card cat-${d.cat} ${clickable ? 'click' : ''}" ${clickable ? `data-act="play" data-uid="${card.uid}"` : ''}>
-    <div class="c-name">${d.zh}</div>
+  const act = opts.act || 'play';
+  const kept = opts.kept ? '<span class="kept">留</span>' : '';
+  return `<div class="card cat-${d.cat} ${clickable ? 'click' : ''} ${opts.selected ? 'sel' : ''}" ${clickable ? `data-act="${act}" data-uid="${card.uid}"` : ''}>
+    <div class="c-name">${d.zh}${kept}</div>
     ${card.story ? `<div class="c-story">「${esc(card.story)}」</div>` : ''}
     <div class="c-text">${d.text}</div>
   </div>`;
 }
 
+function discardHTML(me) {
+  const k = me.mustDiscard;
+  const hand = me.hand.map((c) => cardHTML(c, true, {
+    act: 'pick-discard', selected: discardSel.has(c.uid), kept: me.keptUids.includes(c.uid),
+  })).join('');
+  return `<section class="panel me-panel active">
+    <h3>手牌超过 ${CONFIG.handLimit} 张，选 ${k} 张弃掉</h3>
+    <p class="muted small">点牌选中，再点一次取消。弃掉的牌进弃牌堆，以后还会抽到。已选 ${discardSel.size}/${k}。</p>
+    <div class="hand">${hand}</div>
+    <button class="big end" data-act="confirm-discard" ${discardSel.size === k ? '' : 'disabled'}>弃掉这 ${k} 张，结束回合</button>
+  </section>`;
+}
+
 function meHTML(me, myTurn) {
-  const hand = me.hand.map((c) => cardHTML(c, myTurn)).join('') || '<span class="muted">手里没牌了</span>';
+  if (myTurn && me.mustDiscard > 0) return discardHTML(me);
+  const kept = (c) => me.keptUids.includes(c.uid);
+  const hand = me.hand.map((c) => cardHTML(c, myTurn, { kept: kept(c) })).join('') || '<span class="muted">手里没牌了</span>';
   const inPlay = me.inPlay.length
     ? `<div class="muted small">本回合已打出：${me.inPlay.map((c) => CARDS[c.id].zh).join('、')}</div>` : '';
   const passers = me.hand.filter((c) => c.id === 'fan_passerby').length;
@@ -251,6 +338,7 @@ function overHTML() {
     <p>${esc(winners)} ${r.reason === 'top' ? '守住了顶流' : `在 ${CONFIG.maxRounds} 轮结束时咖位最高`}（第 ${r.round} 轮）</p>
     <ol>${ranked.map((p) => `<li>${esc(p.name)}${p.isAI ? `（${AI_STYLES[p.style]}）` : ''} · ${TIER_NAMES[p.tier]} · 热度 ${p.heat} · 黑粉 ${game.antiCount(p)}</li>`).join('')}</ol>
     <button class="big" data-act="restart">再来一局</button>
+    <button data-act="record">看${RECORD_NAME}（复盘记录）</button>
     <button data-act="close-over">看看战况</button>
   </div></div>`;
 }
@@ -272,13 +360,13 @@ function rulesHTML() {
       <li>打出手牌。粉丝牌给钱或人。行动牌和料照牌上写的做。</li>
       <li>把人派到通告上，派够数就算跟进。同类型通告派人最多的一家额外 +2 热度。</li>
       <li>用剩下的钱去市场买牌，买到的牌进弃牌堆。</li>
-      <li>结束回合，手牌和打出的牌全进弃牌堆，再抽 5 张。没用完的钱和人作废。</li>
+      <li>结束回合，打出的牌进弃牌堆，没打的牌留在手里，再抽 5 张。抽完手牌超过 ${CONFIG.handLimit} 张，自己挑牌弃到 ${CONFIG.handLimit} 张。黑粉不能留。没用完的钱和人作废。</li>
       <li>热度到 10 升一级，升级后热度归 0。掉到 0 以下降一级，热度变 5。二线、一线、顶流有名额。</li>
       <li>拉踩和黑料会让你吸黑粉，黑粉是废牌。用公益清掉。</li>
       <li>控评组在别人回合时留在你手里，会自动挡下一张小黑料或大黑料。</li>
       <li>冲上顶流以后，其他每家都至少轮到一次。之后到你自己回合开始时还在顶流，就赢了。12 轮打完还没人赢，咖位最高的赢。</li>
     </ol>
-    <p><a href="${RULES_URL}" target="_blank" rel="noopener">完整规则（GitHub）</a></p>
+    <p><button class="link" data-act="guide">看图文版玩法说明</button> · <a href="${RULES_URL}" target="_blank" rel="noopener">完整规则（GitHub）</a></p>
     <button data-act="close-rules">知道了</button>
   </div></div>`;
 }
@@ -348,8 +436,31 @@ app.addEventListener('click', (ev) => {
     case 'start': startGame(); break;
     case 'restart':
       if (game && !game.over && !confirm('放弃这局重新开始？')) return;
-      clearTimeout(aiTimer); game = null; modal = null; hideOver = false; render(); break;
+      clearTimeout(aiTimer); game = null; modal = null; hideOver = false; showRecord = false; render(); break;
     case 'rules': showRules = true; render(); break;
+    case 'guide': showRules = false; guidePage = 0; render(); break;
+    case 'guide-next': guidePage = Math.min(GUIDE.length - 1, guidePage + 1); render(); break;
+    case 'guide-prev': guidePage = Math.max(0, guidePage - 1); render(); break;
+    case 'guide-close': guidePage = null; render(); break;
+    case 'record': if (game) { showRecord = true; render(); } break;
+    case 'record-close': showRecord = false; render(); break;
+    case 'record-download': downloadRecord(); break;
+    case 'record-copy': copyRecord(); break;
+    case 'pick-discard': {
+      const uid = Number(el.dataset.uid);
+      const me = game.players[ME];
+      if (discardSel.has(uid)) discardSel.delete(uid);
+      else if (discardSel.size < me.mustDiscard) discardSel.add(uid);
+      else toast(`只要弃 ${me.mustDiscard} 张`);
+      render(); break;
+    }
+    case 'confirm-discard': {
+      const r = game.discardExcess(ME, [...discardSel]);
+      if (!r.ok) { toast(r.error); return; }
+      discardSel = new Set();
+      runAI();
+      break;
+    }
     case 'close-rules': showRules = false; render(); break;
     case 'close-over': hideOver = true; render(); break;
     case 'play': playFlow(Number(el.dataset.uid)); break;
@@ -366,11 +477,12 @@ app.addEventListener('click', (ev) => {
     case 'end': {
       const me = game.players[ME];
       const unspent = [];
-      if (me.hand.some((c) => c.id !== 'fan_anti')) unspent.push('还有手牌没打');
-      if (me.money > 0) unspent.push(`还有 ${me.money} 钱`);
+      if (me.money > 0) unspent.push(`还有 ${me.money} 钱没花，会作废`);
+      if (me.people > 0) unspent.push(`还有 ${me.people} 人没用，会作废`);
       if (me.schedule && !game.followed(me)) unspent.push('通告还没跟');
       if (unspent.length && !confirm(`${unspent.join('，')}。确定结束回合？`)) return;
-      game.endTurn(ME);
+      const r = game.endTurn(ME);
+      if (r.mustDiscard) { discardSel = new Set(); render(); return; }
       runAI();
       break;
     }
