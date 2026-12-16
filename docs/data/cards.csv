@@ -1,0 +1,38 @@
+id,name_zh,name_en,category,cost,count,effect
+fan_passerby,路人粉,Passerby Fan,fan,0,40,"Gain 1 money or 1 person. Starter only (8 per player, 5 players)."
+fan_spender,氪金粉,Big Spender,fan,5,8,Gain 3 money.
+fan_data,数据粉,Data Fan,fan,3,8,"Gain 1 person. Chart Voting gives double heat this turn."
+fan_fansite,站姐,Fansite Master,fan,4,8,"Gain 1 person. If you follow your schedule this turn, gain 2 heat."
+fan_bigfan,大粉,Big Fan,fan,5,8,"Gain 1 person. Draw 2 cards."
+fan_squad,控评组,Comment Squad,fan,3,8,"Gain 1 person. Discard from hand to cancel a 小黑料 or 大黑料 played on you."
+fan_sasaeng,私生,Sasaeng,fan,2,6,"Roll a die. 3-6 take a 小红料 or 小黑料 into hand free. 1-2 lose 3 heat and gain 1 anti-fan."
+fan_anti,黑粉,Anti-fan,fan,,30,No effect. Not for sale.
+act_chart,打榜,Chart Voting,action,2,20,"Spend up to 3 money. Gain that much heat. (10 in market plus 2 per starter deck)"
+act_lift,拉踩,Lift-and-Trash,action,4,8,"Spend 1 person. One rival -2 heat. Any one idol +2 heat. Gain 1 anti-fan."
+act_charity,公益,Charity,action,3,8,"Spend 2 money. Remove up to 2 anti-fans from hand or discard. Gain 1 heat."
+mat_black_s,小黑料,Small Scandal,material,2,8,"One-shot. Target -2 heat. Gain 1 anti-fan."
+mat_black_m,大黑料,Big Scandal,material,5,6,"One-shot. Target -4 heat. Gain 1 anti-fan."
+mat_black_l,塌房级,Career-ending Scandal,material,8,2,"One-shot. Target down one tier. Gain 2 anti-fans. Cannot be blocked."
+mat_red_s,小红料,Small Buzz,material,2,8,One-shot. Gain 2 heat.
+mat_red_m,大红料,Big Buzz,material,5,6,One-shot. Gain 4 heat.
+mat_red_l,封神级,Legendary Moment,material,8,2,"One-shot. Up one tier now, or heat to 10 if the tier is full."
+sch_drama_1,网剧上线,Web Drama,schedule,,2,"Drama. Needs 1 person. 2 heat."
+sch_drama_2,卫视剧播出,TV Drama,schedule,,2,"Drama. Needs 2 people. 3 heat."
+sch_drama_3,爆款大剧,Hit Drama,schedule,,2,"Drama. Needs 3 people. 4 heat."
+sch_variety_1,综艺飞行嘉宾,Guest Spot,schedule,,2,"Variety. Needs 1 person. 2 heat."
+sch_variety_2,综艺常驻,Regular Cast,schedule,,2,"Variety. Needs 2 people. 3 heat."
+sch_variety_3,王牌综艺,Lead Variety Show,schedule,,2,"Variety. Needs 3 people. 4 heat."
+sch_music_1,打歌舞台,Music Show,schedule,,2,"Music. Needs 1 person. 2 heat."
+sch_music_2,新歌发布,New Single,schedule,,2,"Music. Needs 2 people. 3 heat."
+sch_music_3,个人演唱会,Solo Concert,schedule,,2,"Music. Needs 3 people. 4 heat."
+sch_brand_1,小品牌代言,Small Brand,schedule,,2,"Endorsement. Needs 1 person. 2 heat."
+sch_brand_2,大牌代言,Big Brand,schedule,,2,"Endorsement. Needs 2 people. 3 heat."
+sch_brand_3,奢牌全球代言人,Luxury Ambassador,schedule,,2,"Endorsement. Needs 3 people. 4 heat."
+evt_crackdown,平台整顿,Platform Crackdown,event,,1,Lift-and-Trash and black materials give 1 extra anti-fan.
+evt_pulled,热搜被撤,Trending Topic Pulled,event,,1,"Red materials give half heat, except 封神级."
+evt_megascandal,行业大瓜,Industry Mega-scandal,event,,1,Black materials take 1 less heat.
+evt_clean,清朗行动,Clean Internet Campaign,event,,1,Lift-and-Trash cannot be played.
+evt_gala,年度盛典,Annual Awards Gala,event,,1,Followed schedules give 1 more heat.
+evt_offseason,淡季,Off Season,event,,1,No schedules this round.
+evt_brands,品牌回暖,Brands Return,event,,1,Base pay +1 for every tier.
+evt_festival,粉丝节,Fan Festival,event,,1,Each player may remove 1 anti-fan for free.

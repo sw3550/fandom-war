@@ -1,0 +1,570 @@
+// Game rules. No DOM code here, so the same file runs in the browser and in Node.
+
+import {
+  CARDS, MARKET_ORDER, SCHEDULES, EVENTS, TIER_NAMES, TIER_CAPS, BASE_PAY, CONFIG,
+} from './data.js';
+
+export function makeRng(seed) {
+  let a = seed >>> 0;
+  return function rng() {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class Game {
+  constructor({ players, seed = Date.now() }) {
+    this.rng = makeRng(seed);
+    this.n = players.length;
+    this.caps = TIER_CAPS[this.n] || TIER_CAPS[4];
+    this.uid = 0;
+    this.log = [];
+    this.waitCounter = 0;
+    this.over = false;
+    this.result = null;
+
+    this.players = players.map((cfg, i) => ({
+      id: i,
+      name: cfg.name,
+      isAI: !!cfg.isAI,
+      style: cfg.style || 'climber',
+      tier: 0,
+      heat: 0,
+      deck: [], hand: [], discard: [], inPlay: [],
+      money: 0, people: 0,
+      schedule: null, committed: 0,
+      dataBoost: false, fansitePending: 0, festivalUsed: false,
+      waitingSince: null,
+      // Rivals who have taken a turn since this idol reached 顶流.
+      topWitness: [],
+    }));
+
+    // Market. Materials are piles of cards with story names; others are plain counts.
+    this.supply = {};
+    this.piles = {};
+    for (const id of MARKET_ORDER) {
+      const c = CARDS[id];
+      if (c.stories) {
+        const pile = [];
+        for (let k = 0; k < c.market; k++) pile.push(c.stories[k % c.stories.length]);
+        this.piles[id] = this.shuffle(pile);
+      } else {
+        this.supply[id] = c.market;
+      }
+    }
+    this.supply.fan_anti = CARDS.fan_anti.market;
+
+    for (const p of this.players) {
+      for (const [id, k] of Object.entries(CONFIG.starter)) {
+        for (let j = 0; j < k; j++) p.deck.push(this.make(id));
+      }
+      p.deck = this.shuffle(p.deck);
+      this.draw(p, CONFIG.handSize);
+    }
+
+    this.scheduleDeck = this.shuffle(SCHEDULES.flatMap((s) => [{ ...s }, { ...s }]));
+    this.scheduleDiscard = [];
+    this.eventDeck = this.shuffle(EVENTS.map((e) => ({ ...e })));
+    this.eventDiscard = [];
+
+    this.round = 0;
+    this.first = Math.floor(this.rng() * this.n);
+    this.step = 0;
+    this.current = null;
+    this.event = null;
+    this.startRound();
+  }
+
+  // ---------- helpers ----------
+
+  shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  make(id, story = null) {
+    this.uid += 1;
+    return { uid: this.uid, id, story };
+  }
+
+  say(text, extra = {}) {
+    this.log.push({ round: this.round, text, ...extra });
+  }
+
+  draw(p, k) {
+    for (let i = 0; i < k; i++) {
+      if (p.deck.length === 0) {
+        if (p.discard.length === 0) return;
+        p.deck = this.shuffle(p.discard);
+        p.discard = [];
+      }
+      p.hand.push(p.deck.pop());
+    }
+  }
+
+  allCards(p) {
+    return [...p.deck, ...p.hand, ...p.discard, ...p.inPlay];
+  }
+
+  antiCount(p) {
+    return this.allCards(p).filter((c) => c.id === 'fan_anti').length;
+  }
+
+  marketCount(id) {
+    return this.piles[id] ? this.piles[id].length : (this.supply[id] || 0);
+  }
+
+  eventIs(id) {
+    return this.event && this.event.id === id;
+  }
+
+  score(p) {
+    return p.tier * 11 + p.heat;
+  }
+
+  tierCount(t) {
+    return this.players.filter((p) => p.tier === t).length;
+  }
+
+  basePay(p) {
+    return BASE_PAY[p.tier] + (this.eventIs('brands') ? 1 : 0);
+  }
+
+  followed(p) {
+    return !!p.schedule && p.committed >= p.schedule.need;
+  }
+
+  get cur() {
+    return this.players[this.current];
+  }
+
+  rivals(pid) {
+    return this.players.filter((p) => p.id !== pid);
+  }
+
+  // ---------- heat and tiers ----------
+
+  changeHeat(p, d, why) {
+    if (d === 0) return;
+    const before = p.heat;
+    p.heat += d;
+    if (why) this.say(`${p.name} ${d > 0 ? '+' : ''}${d} 热度（${why}）`, { who: p.id });
+    if (p.heat >= CONFIG.heatToPromote) {
+      p.heat = CONFIG.heatToPromote;
+      if (before < CONFIG.heatToPromote || p.waitingSince === null) this.tryPromote(p);
+    } else {
+      p.waitingSince = null;
+      if (p.heat < 0) {
+        if (p.tier > 0) this.moveDown(p);
+        else p.heat = 0;
+      }
+    }
+  }
+
+  tryPromote(p) {
+    if (p.tier >= 3) return;
+    if (this.tierCount(p.tier + 1) < this.caps[p.tier + 1]) {
+      p.tier += 1;
+      p.heat = CONFIG.heatAfterPromote;
+      p.waitingSince = null;
+      p.topWitness = [];
+      const msg = p.tier === 3
+        ? `★ ${p.name} 冲上顶流！其他人只剩一圈时间把他拉下来`
+        : `↑ ${p.name} 升到${TIER_NAMES[p.tier]}`;
+      this.say(msg, { who: p.id, kind: 'tier' });
+    } else if (p.waitingSince === null) {
+      this.waitCounter += 1;
+      p.waitingSince = this.waitCounter;
+      this.say(`${p.name} 热度满了，但${TIER_NAMES[p.tier + 1]}名额已满，只能等位`, { who: p.id });
+    }
+  }
+
+  moveDown(p) {
+    if (p.tier === 0) {
+      p.heat = 0;
+      return;
+    }
+    p.tier -= 1;
+    p.heat = CONFIG.heatAfterDemote;
+    p.waitingSince = null;
+    this.say(`↓ ${p.name} 掉到${TIER_NAMES[p.tier]}`, { who: p.id, kind: 'tier' });
+    this.fillSlots();
+  }
+
+  fillSlots() {
+    for (;;) {
+      const waiting = this.players
+        .filter((q) => q.tier < 3 && q.heat >= CONFIG.heatToPromote && q.waitingSince !== null
+          && this.tierCount(q.tier + 1) < this.caps[q.tier + 1])
+        .sort((a, b) => a.waitingSince - b.waitingSince);
+      if (waiting.length === 0) return;
+      this.tryPromote(waiting[0]);
+    }
+  }
+
+  gainAnti(p, k) {
+    for (let i = 0; i < k; i++) {
+      if (this.supply.fan_anti <= 0) return;
+      this.supply.fan_anti -= 1;
+      p.discard.push(this.make('fan_anti'));
+    }
+    if (k > 0) this.say(`${p.name} 吸了 ${k} 个黑粉`, { who: p.id });
+  }
+
+  removeAnti(p, k) {
+    let removed = 0;
+    for (const zone of ['hand', 'discard']) {
+      while (removed < k) {
+        const i = p[zone].findIndex((c) => c.id === 'fan_anti');
+        if (i < 0) break;
+        p[zone].splice(i, 1);
+        this.supply.fan_anti += 1;
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
+  // ---------- round flow ----------
+
+  startRound() {
+    this.round += 1;
+    this.step = 0;
+    if (this.event) this.eventDiscard.push(this.event);
+    if (this.eventDeck.length === 0) {
+      this.eventDeck = this.shuffle(this.eventDiscard);
+      this.eventDiscard = [];
+    }
+    this.event = this.eventDeck.pop();
+    this.say(`—— 第 ${this.round} 轮 · 公共事件【${this.event.zh}】${this.event.text}`, { kind: 'round' });
+
+    for (const p of this.players) {
+      p.committed = 0;
+      p.schedule = null;
+      if (this.eventIs('offseason')) continue;
+      if (this.scheduleDeck.length === 0) {
+        this.scheduleDeck = this.shuffle(this.scheduleDiscard);
+        this.scheduleDiscard = [];
+      }
+      p.schedule = this.scheduleDeck.pop();
+    }
+    if (!this.eventIs('offseason')) {
+      this.say(`通告：${this.players.map((p) => `${p.name}·${p.schedule.zh}`).join('，')}`);
+    }
+    this.startTurn();
+  }
+
+  startTurn() {
+    this.current = (this.first + this.step) % this.n;
+    const p = this.cur;
+    // An idol wins once every rival has had a turn to knock it off 顶流.
+    for (const q of this.players) {
+      if (q.tier === 3 && q.id !== p.id && !q.topWitness.includes(p.id)) q.topWitness.push(p.id);
+    }
+    if (p.tier === 3 && p.topWitness.length >= this.n - 1) {
+      this.say(`★ ${p.name} 守住了顶流，赢了！`, { kind: 'end' });
+      this.finish([p.id], 'top');
+      return;
+    }
+    p.money = this.basePay(p);
+    p.people = 0;
+    p.dataBoost = false;
+    p.fansitePending = 0;
+    p.festivalUsed = false;
+    p.inPlay = [];
+    this.say(`${p.name} 的回合${p.money ? `（底薪 ${p.money} 钱）` : ''}`, { who: p.id, kind: 'turn' });
+  }
+
+  endTurn(pid) {
+    const p = this.players[pid];
+    if (this.over || pid !== this.current) return { ok: false, error: '不是你的回合' };
+    p.discard.push(...p.hand, ...p.inPlay);
+    p.hand = [];
+    p.inPlay = [];
+    p.money = 0;
+    p.people = 0;
+    this.draw(p, CONFIG.handSize);
+    this.step += 1;
+    if (this.step < this.n) {
+      this.startTurn();
+    } else {
+      this.settle();
+    }
+    return { ok: true };
+  }
+
+  settle() {
+    const gala = this.eventIs('gala') ? 1 : 0;
+    const followers = this.players.filter((p) => this.followed(p));
+    for (const p of this.players) {
+      if (!p.schedule) continue;
+      if (this.followed(p)) {
+        this.changeHeat(p, p.schedule.heat + gala, `跟了通告「${p.schedule.zh}」`);
+      } else {
+        this.say(`${p.name} 没跟通告「${p.schedule.zh}」`, { who: p.id });
+      }
+    }
+    const byType = {};
+    for (const p of followers) (byType[p.schedule.type] ||= []).push(p);
+    for (const [type, group] of Object.entries(byType)) {
+      if (group.length < 2) continue;
+      const max = Math.max(...group.map((p) => p.committed));
+      const top = group.filter((p) => p.committed === max);
+      if (top.length === 1) {
+        this.changeHeat(top[0], 2, `${type}类通告抢赢了，派了 ${max} 人`);
+      } else {
+        this.say(`${type}类通告打平，没人拿到加成`);
+      }
+    }
+    for (const p of this.players) {
+      if (p.schedule) this.scheduleDiscard.push(p.schedule);
+      p.schedule = null;
+      p.committed = 0;
+    }
+
+    if (this.round >= CONFIG.maxRounds) {
+      const ranked = this.players.slice().sort((a, b) => (b.tier - a.tier) || (b.heat - a.heat)
+        || (this.antiCount(a) - this.antiCount(b)));
+      const best = ranked[0];
+      const winners = ranked.filter((p) => p.tier === best.tier && p.heat === best.heat
+        && this.antiCount(p) === this.antiCount(best));
+      this.say(`${CONFIG.maxRounds} 轮到了。${winners.map((p) => p.name).join('、')} 赢了`, { kind: 'end' });
+      this.finish(winners.map((p) => p.id), 'limit');
+      return;
+    }
+    this.first = (this.first + 1) % this.n;
+    this.startRound();
+  }
+
+  finish(ids, reason) {
+    this.over = true;
+    this.result = { winners: ids, reason, round: this.round };
+  }
+
+  // ---------- player actions ----------
+
+  check(pid) {
+    if (this.over) return '游戏已结束';
+    if (pid !== this.current) return '不是你的回合';
+    return null;
+  }
+
+  // What a card needs the player to choose before it can be played.
+  needs(cardId) {
+    switch (cardId) {
+      case 'fan_passerby': return 'resource';
+      case 'fan_sasaeng': return 'sasaeng';
+      case 'act_chart': return 'amount';
+      case 'act_lift': return 'lift';
+      case 'mat_black_s': case 'mat_black_m': case 'mat_black_l': return 'target';
+      default: return null;
+    }
+  }
+
+  canPlay(pid, card) {
+    const p = this.players[pid];
+    switch (card.id) {
+      case 'fan_anti': return '黑粉不能打出';
+      case 'act_chart': return p.money >= 1 ? null : '没有钱';
+      case 'act_lift':
+        if (this.eventIs('clean')) return '清朗行动，本轮不能拉踩';
+        return p.people >= 1 ? null : '需要 1 人';
+      case 'act_charity': return p.money >= 2 ? null : '需要 2 钱';
+      default: return null;
+    }
+  }
+
+  playCard(pid, uid, opts = {}) {
+    const err = this.check(pid);
+    if (err) return { ok: false, error: err };
+    const p = this.players[pid];
+    const i = p.hand.findIndex((c) => c.uid === uid);
+    if (i < 0) return { ok: false, error: '手里没有这张牌' };
+    const card = p.hand[i];
+    const why = this.canPlay(pid, card);
+    if (why) return { ok: false, error: why };
+    const def = CARDS[card.id];
+    const isMaterial = def.cat === 'black' || def.cat === 'red';
+
+    // Validate targets first so a bad choice leaves the hand unchanged.
+    if (def.cat === 'black') {
+      const t = this.players[opts.target];
+      if (!t || t.id === pid) return { ok: false, error: '要选一个对家' };
+    }
+    if (card.id === 'act_lift') {
+      const t = this.players[opts.trash];
+      const l = this.players[opts.lift];
+      if (!t || t.id === pid) return { ok: false, error: '要选一家来踩' };
+      if (!l) return { ok: false, error: '要选一家来捧' };
+    }
+
+    p.hand.splice(i, 1);
+    if (!isMaterial) p.inPlay.push(card);
+    const label = card.story ? `${def.zh}「${card.story}」` : def.zh;
+
+    switch (card.id) {
+      case 'fan_passerby':
+        if (opts.resource === 'people') p.people += 1; else p.money += 1;
+        break;
+      case 'fan_spender':
+        p.money += 3;
+        break;
+      case 'fan_data':
+        p.people += 1;
+        p.dataBoost = true;
+        this.say(`${p.name} 打出数据粉，本回合打榜翻倍`, { who: pid });
+        break;
+      case 'fan_fansite':
+        p.people += 1;
+        if (this.followed(p)) this.changeHeat(p, 2, '站姐出图');
+        else p.fansitePending += 1;
+        break;
+      case 'fan_bigfan':
+        p.people += 1;
+        this.draw(p, 2);
+        this.say(`${p.name} 打出大粉，多抽 2 张`, { who: pid });
+        break;
+      case 'fan_squad':
+        p.people += 1;
+        break;
+      case 'fan_sasaeng': {
+        const roll = 1 + Math.floor(this.rng() * 6);
+        if (roll >= 3) {
+          let want = opts.take === 'mat_black_s' ? 'mat_black_s' : 'mat_red_s';
+          if (this.piles[want].length === 0) want = want === 'mat_red_s' ? 'mat_black_s' : 'mat_red_s';
+          if (this.piles[want].length > 0) {
+            p.hand.push(this.make(want, this.piles[want].pop()));
+            this.say(`${p.name} 的私生掷出 ${roll}，挖到一张${CARDS[want].zh}`, { who: pid });
+          } else {
+            this.say(`${p.name} 的私生掷出 ${roll}，但料已经挖空了`, { who: pid });
+          }
+        } else {
+          this.say(`${p.name} 的私生掷出 ${roll}，被扒了！`, { who: pid });
+          this.changeHeat(p, -3, '私生被扒');
+          this.gainAnti(p, 1);
+        }
+        break;
+      }
+      case 'act_chart': {
+        const max = Math.min(3, p.money);
+        const amount = Math.max(1, Math.min(max, opts.amount ?? max));
+        p.money -= amount;
+        const gain = amount * (p.dataBoost ? 2 : 1);
+        this.changeHeat(p, gain, `打榜花 ${amount} 钱${p.dataBoost ? '，数据粉翻倍' : ''}`);
+        break;
+      }
+      case 'act_lift': {
+        p.people -= 1;
+        const t = this.players[opts.trash];
+        const l = this.players[opts.lift];
+        this.say(`${p.name} 拉踩：捧 ${l.name}，踩 ${t.name}`, { who: pid, kind: 'attack', target: t.id });
+        this.changeHeat(t, -2, `被 ${p.name} 踩`);
+        this.changeHeat(l, 2, l.id === pid ? '自捧' : `被 ${p.name} 捧`);
+        this.gainAnti(p, 1 + (this.eventIs('crackdown') ? 1 : 0));
+        break;
+      }
+      case 'act_charity': {
+        p.money -= 2;
+        const k = this.removeAnti(p, 2);
+        this.say(`${p.name} 做公益，清掉 ${k} 个黑粉`, { who: pid });
+        this.changeHeat(p, 1, '公益');
+        break;
+      }
+      case 'mat_black_s':
+      case 'mat_black_m':
+      case 'mat_black_l': {
+        const t = this.players[opts.target];
+        this.say(`${p.name} 放出${label}，针对 ${t.name}`, { who: pid, kind: 'attack', target: t.id });
+        const antis = (card.id === 'mat_black_l' ? 2 : 1) + (this.eventIs('crackdown') ? 1 : 0);
+        const squadAt = card.id === 'mat_black_l' ? -1 : t.hand.findIndex((c) => c.id === 'fan_squad');
+        if (squadAt >= 0) {
+          t.discard.push(t.hand.splice(squadAt, 1)[0]);
+          this.say(`${t.name} 的控评组挡下了这次黑料`, { who: t.id });
+        } else if (card.id === 'mat_black_l') {
+          this.say(`${t.name} 塌房了！`, { who: t.id, kind: 'attack' });
+          this.moveDown(t);
+        } else {
+          const base = card.id === 'mat_black_s' ? 2 : 4;
+          const loss = base - (this.eventIs('megascandal') ? 1 : 0);
+          this.changeHeat(t, -loss, `黑料「${card.story}」`);
+        }
+        this.gainAnti(p, antis);
+        break;
+      }
+      case 'mat_red_s':
+      case 'mat_red_m': {
+        let gain = card.id === 'mat_red_s' ? 2 : 4;
+        if (this.eventIs('pulled')) gain = Math.floor(gain / 2);
+        this.say(`${p.name} 放出${label}`, { who: pid });
+        this.changeHeat(p, gain, '红料');
+        break;
+      }
+      case 'mat_red_l':
+        this.say(`${p.name} 放出${label}！`, { who: pid });
+        if (p.tier < 3) {
+          if (this.tierCount(p.tier + 1) < this.caps[p.tier + 1]) {
+            this.tryPromote(p);
+          } else {
+            this.changeHeat(p, CONFIG.heatToPromote - p.heat, '封神级，名额已满');
+          }
+        }
+        break;
+      default:
+        break;
+    }
+    return { ok: true };
+  }
+
+  commitPeople(pid, k = 1) {
+    const err = this.check(pid);
+    if (err) return { ok: false, error: err };
+    const p = this.players[pid];
+    if (!p.schedule) return { ok: false, error: '本轮没有通告' };
+    if (p.people < k || k < 1) return { ok: false, error: '人手不够' };
+    const was = this.followed(p);
+    p.people -= k;
+    p.committed += k;
+    if (!was && this.followed(p)) {
+      this.say(`${p.name} 跟进通告「${p.schedule.zh}」`, { who: pid });
+      if (p.fansitePending > 0) {
+        this.changeHeat(p, 2 * p.fansitePending, '站姐出图');
+        p.fansitePending = 0;
+      }
+    }
+    return { ok: true };
+  }
+
+  buy(pid, id) {
+    const err = this.check(pid);
+    if (err) return { ok: false, error: err };
+    const p = this.players[pid];
+    const def = CARDS[id];
+    if (!def || def.cost === null || !MARKET_ORDER.includes(id)) return { ok: false, error: '这张不能买' };
+    if (this.marketCount(id) <= 0) return { ok: false, error: '卖完了' };
+    if (p.money < def.cost) return { ok: false, error: '钱不够' };
+    p.money -= def.cost;
+    const story = this.piles[id] ? this.piles[id].pop() : null;
+    if (!this.piles[id]) this.supply[id] -= 1;
+    p.discard.push(this.make(id, story));
+    this.say(`${p.name} 买了${def.zh}`, { who: pid });
+    return { ok: true };
+  }
+
+  festival(pid) {
+    const err = this.check(pid);
+    if (err) return { ok: false, error: err };
+    const p = this.players[pid];
+    if (!this.eventIs('festival')) return { ok: false, error: '不是粉丝节' };
+    if (p.festivalUsed) return { ok: false, error: '本回合用过了' };
+    if (this.removeAnti(p, 1) === 0) return { ok: false, error: '没有黑粉可清' };
+    p.festivalUsed = true;
+    this.say(`${p.name} 借粉丝节清掉 1 个黑粉`, { who: pid });
+    return { ok: true };
+  }
+}

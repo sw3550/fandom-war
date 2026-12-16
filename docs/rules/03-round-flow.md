@@ -1,0 +1,33 @@
+# 3. Round flow
+
+A round has four phases. The first player changes every round.
+
+## Phase 1. Public event (公共事件)
+
+Flip the top public event card. Its effect lasts until the end of this round.
+
+## Phase 2. Schedules (通告)
+
+Deal one schedule card face up to each idol. Each card shows a type (drama, variety show, music, or endorsement), how many people it needs, and how much heat it gives.
+
+## Phase 3. Player turns
+
+Starting with the first player and going clockwise, each player takes one full turn.
+
+1. **Base pay.** Take money tokens by your tier. 三线 gets 0, 二线 gets 1, 一线 gets 2. This money must be spent this turn.
+2. **Play cards.** Play cards from your hand in any order.
+   - Fan cards add money or people for this turn.
+   - Action cards and materials do what they say.
+   - To follow your schedule, place people tokens on your schedule card. You need at least the number it shows. You may place extra people. Extra people help you win the schedule contest in Phase 4.
+3. **Buy cards.** Spend any money you have left to buy cards from the market. You may buy as many as you can pay for. Bought cards go to your discard pile.
+4. **Clean up.** Put all played cards and the rest of your hand in your discard pile. Unspent money and people are lost. Materials you played leave the game instead of going to the discard pile. Draw 5 new cards. If your deck runs out, shuffle your discard pile to make a new deck.
+
+Heat changes take effect at once. Check status changes as soon as heat crosses 10 or drops below 0 (see `04-heat-and-tiers.md`).
+
+## Phase 4. Settle schedules
+
+1. Each idol who followed their schedule gains the heat shown on the card.
+2. **Schedule contest.** Look at schedules of the same type. If two or more idols followed the same type, the one with the most people on the card gains 2 more heat. If there is a tie for most, nobody gets the bonus.
+3. Idols who did not follow their schedule gain nothing.
+4. Discard all schedule cards and the public event. Return people tokens to the supply.
+5. Check for the end of the game (see `05-game-end.md`). If the game goes on, move the round counter forward and pass the first player marker to the left.

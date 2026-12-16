@@ -1,0 +1,385 @@
+// Browser interface. Draws the whole screen from the game state after every action.
+
+import { Game } from './engine.js';
+import { aiTakeTurn } from './ai.js';
+import {
+  CARDS, MARKET_ORDER, TIER_NAMES, CONFIG, AI_STYLES,
+} from './data.js';
+
+const app = document.getElementById('app');
+const toastEl = document.getElementById('toast');
+const RULES_URL = 'https://github.com/sw3550/fandom-war/tree/main/docs/rules';
+const AI_NAMES = ['林屿', '沈星河', '江野', '顾言'];
+const SPEEDS = { 快: 300, 中: 900, 慢: 1600 };
+
+let game = null;
+const ME = 0;
+let modal = null; // { title, options: [{label, sub, value}], onPick }
+let speed = '中';
+let aiTimer = null;
+let setup = { name: '我家爱豆', ais: 3 };
+let showRules = false;
+let hideOver = false;
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[ch]));
+
+function toast(msg) {
+  toastEl.textContent = msg;
+  toastEl.hidden = false;
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => { toastEl.hidden = true; }, 2200);
+}
+
+// ---------- setup ----------
+
+function renderSetup() {
+  app.innerHTML = `
+  <div class="setup">
+    <h1>粉圈战争 <small>v0.1 试玩</small></h1>
+    <p>你是一家粉丝的粉头。招人、打榜、放料、拉踩，把自家爱豆推上顶流。</p>
+    <label>你家爱豆的名字
+      <input id="idol-name" maxlength="8" value="${esc(setup.name)}">
+    </label>
+    <div class="row">电脑对手
+      ${[2, 3, 4].map((k) => `<button class="pill ${setup.ais === k ? 'on' : ''}" data-act="ais" data-n="${k}">${k} 家</button>`).join('')}
+    </div>
+    <button class="big" data-act="start">开始</button>
+    <p class="hint">规则全文在 <a href="${RULES_URL}" target="_blank" rel="noopener">GitHub 的 docs 文件夹</a>。游戏里点右上角“规则”可以看速查。</p>
+  </div>`;
+}
+
+function startGame() {
+  const input = document.getElementById('idol-name');
+  setup.name = (input && input.value.trim()) || '我家爱豆';
+  const styles = Object.keys(AI_STYLES);
+  const names = AI_NAMES.slice(0, setup.ais);
+  const players = [{ name: setup.name, isAI: false }];
+  const offset = Math.floor(Math.random() * styles.length);
+  names.forEach((name, i) => {
+    players.push({ name, isAI: true, style: styles[(i + offset) % styles.length] });
+  });
+  game = new Game({ players, seed: Date.now() });
+  modal = null;
+  hideOver = false;
+  render();
+  runAI();
+}
+
+// ---------- AI turns ----------
+
+function runAI() {
+  clearTimeout(aiTimer);
+  if (!game || game.over) { render(); return; }
+  if (game.cur.isAI) {
+    aiTimer = setTimeout(() => {
+      aiTakeTurn(game, game.current);
+      render();
+      runAI();
+    }, SPEEDS[speed]);
+  }
+  render();
+}
+
+// ---------- drawing ----------
+
+function render() {
+  if (!game) { renderSetup(); return; }
+  const me = game.players[ME];
+  const myTurn = !game.over && game.current === ME;
+  app.innerHTML = `
+  <header class="top">
+    <div><b>粉圈战争</b> · 第 ${game.round}/${CONFIG.maxRounds} 轮</div>
+    <div class="top-btns">
+      <select data-act="speed" aria-label="电脑速度">${Object.keys(SPEEDS).map((s) => `<option ${s === speed ? 'selected' : ''}>${s}</option>`).join('')}</select>
+      <button data-act="rules">规则</button>
+      <button data-act="restart">重开</button>
+    </div>
+  </header>
+  <div class="layout">
+    <div class="col">
+      ${eventHTML()}
+      ${boardHTML()}
+      ${idolsHTML()}
+      ${logHTML()}
+    </div>
+    <div class="col">
+      ${meHTML(me, myTurn)}
+      ${marketHTML(me, myTurn)}
+    </div>
+  </div>
+  ${game.over && !hideOver ? overHTML() : ''}
+  ${modal ? modalHTML() : ''}
+  ${showRules ? rulesHTML() : ''}`;
+}
+
+function eventHTML() {
+  const e = game.event;
+  return `<section class="panel event"><span class="tag">公共事件</span> <b>${e.zh}</b> ${e.text}</section>`;
+}
+
+function heatBar(p) {
+  const pct = Math.max(0, Math.min(100, (p.heat / CONFIG.heatToPromote) * 100));
+  return `<span class="heat"><span style="width:${pct}%"></span></span><span class="heat-n">${p.heat}</span>`;
+}
+
+function boardHTML() {
+  const rows = [3, 2, 1, 0].map((t) => {
+    const cap = game.caps[t];
+    const here = game.players.filter((p) => p.tier === t);
+    const capText = cap === Infinity ? '' : `<small>${here.length}/${cap}</small>`;
+    const chips = here.map((p) => `
+      <span class="chip ${p.id === ME ? 'me' : ''} ${p.id === game.current && !game.over ? 'now' : ''}">
+        ${p.id === game.current && !game.over ? '▶ ' : ''}${esc(p.name)} ${heatBar(p)}
+        ${p.waitingSince !== null ? '<em>等位</em>' : ''}
+      </span>`).join('');
+    return `<div class="tier t${t}"><div class="tier-name">${TIER_NAMES[t]} ${capText}</div><div class="tier-chips">${chips || '<span class="empty">—</span>'}</div></div>`;
+  }).join('');
+  return `<section class="panel board"><h3>咖位</h3>${rows}<p class="hint">热度到 ${CONFIG.heatToPromote} 升一级，掉到 0 以下降一级。冲上顶流后，等其他每家都行动过一次，到你自己回合开始时还在顶流就赢。</p></section>`;
+}
+
+function scheduleText(p) {
+  const s = p.schedule;
+  if (!s) return '<span class="muted">本轮无通告</span>';
+  const ok = game.followed(p);
+  return `「${s.zh}」${s.type}·要 ${s.need} 人·+${s.heat}热度 <span class="${ok ? 'ok' : 'muted'}">已派 ${p.committed}${ok ? ' ✓' : ''}</span>`;
+}
+
+function idolsHTML() {
+  const rows = game.players.map((p) => `
+    <div class="idol ${p.id === ME ? 'me' : ''}">
+      <div><b>${esc(p.name)}</b> ${p.isAI ? `<span class="tag">${AI_STYLES[p.style]}</span>` : '<span class="tag you">你</span>'}
+        <span class="muted">${TIER_NAMES[p.tier]} · 热度 ${p.heat}</span></div>
+      <div class="sched">${scheduleText(p)}</div>
+      <div class="muted small">牌组共 ${game.allCards(p).length} 张 · 黑粉 ${game.antiCount(p)} · 手牌 ${p.hand.length}</div>
+    </div>`).join('');
+  return `<section class="panel idols"><h3>各家情况</h3>${rows}</section>`;
+}
+
+function logHTML() {
+  const items = game.log.slice(-80).reverse().map((e) => {
+    const cls = [e.kind || '', e.target === ME ? 'hit' : '', e.who === ME ? 'mine' : ''].join(' ');
+    return `<li class="${cls}">${esc(e.text)}</li>`;
+  }).join('');
+  return `<section class="panel log"><h3>动态</h3><ul>${items}</ul></section>`;
+}
+
+function cardHTML(card, clickable) {
+  const d = CARDS[card.id];
+  return `<div class="card cat-${d.cat} ${clickable ? 'click' : ''}" ${clickable ? `data-act="play" data-uid="${card.uid}"` : ''}>
+    <div class="c-name">${d.zh}</div>
+    ${card.story ? `<div class="c-story">「${esc(card.story)}」</div>` : ''}
+    <div class="c-text">${d.text}</div>
+  </div>`;
+}
+
+function meHTML(me, myTurn) {
+  const hand = me.hand.map((c) => cardHTML(c, myTurn)).join('') || '<span class="muted">手里没牌了</span>';
+  const inPlay = me.inPlay.length
+    ? `<div class="muted small">本回合已打出：${me.inPlay.map((c) => CARDS[c.id].zh).join('、')}</div>` : '';
+  const passers = me.hand.filter((c) => c.id === 'fan_passerby').length;
+  let controls = '';
+  if (myTurn) {
+    const sched = me.schedule ? `
+      <div class="sched-box">
+        <div>通告 ${scheduleText(me)}</div>
+        <div class="btns">
+          <button data-act="commit" data-n="1" ${me.people >= 1 ? '' : 'disabled'}>派 1 人</button>
+          <button data-act="commit" data-n="${me.people}" ${me.people >= 1 ? '' : 'disabled'}>人全派上</button>
+        </div>
+      </div>` : '<div class="muted">本轮没有通告</div>';
+    controls = `
+      <div class="res"><span>钱 <b>${me.money}</b></span><span>人 <b>${me.people}</b></span>
+        ${me.dataBoost ? '<span class="tag">打榜翻倍中</span>' : ''}
+        ${me.fansitePending ? '<span class="tag">跟通告后站姐 +' + 2 * me.fansitePending + '</span>' : ''}</div>
+      ${sched}
+      <div class="btns">
+        ${passers >= 2 ? `<button data-act="bulk" data-res="money">路人粉全换钱</button><button data-act="bulk" data-res="people">路人粉全换人</button>` : ''}
+        ${game.eventIs('festival') && !me.festivalUsed ? '<button data-act="festival">粉丝节清 1 黑粉</button>' : ''}
+      </div>`;
+  }
+  const who = game.over ? '游戏结束' : (myTurn ? '你的回合 · 点手牌打出，再去市场买牌' : `等 ${esc(game.cur.name)} 行动…`);
+  return `<section class="panel me-panel ${myTurn ? 'active' : ''}">
+    <h3>${who}</h3>
+    ${controls}
+    <div class="hand">${hand}</div>
+    ${inPlay}
+    ${myTurn ? '<button class="big end" data-act="end">结束回合</button>' : ''}
+    <details><summary>我的牌组（${game.allCards(me).length} 张）</summary>${deckSummary(me)}</details>
+  </section>`;
+}
+
+function deckSummary(p) {
+  const counts = {};
+  for (const c of game.allCards(p)) counts[c.id] = (counts[c.id] || 0) + 1;
+  return `<div class="small">${Object.entries(counts).map(([id, k]) => `${CARDS[id].zh} ×${k}`).join('　')}</div>
+    <div class="small muted">牌库 ${p.deck.length} · 弃牌 ${p.discard.length}</div>`;
+}
+
+function marketHTML(me, myTurn) {
+  const groups = [
+    ['粉丝', (d) => d.cat === 'fan'],
+    ['行动', (d) => d.cat === 'action'],
+    ['红料', (d) => d.cat === 'red'],
+    ['黑料', (d) => d.cat === 'black'],
+  ];
+  const html = groups.map(([title, f]) => {
+    const items = MARKET_ORDER.filter((id) => f(CARDS[id])).map((id) => {
+      const d = CARDS[id];
+      const left = game.marketCount(id);
+      const can = myTurn && left > 0 && me.money >= d.cost;
+      return `<button class="mk cat-${d.cat}" data-act="buy" data-id="${id}" ${can ? '' : 'disabled'}>
+        <span class="mk-top"><b>${d.zh}</b><span>${d.cost} 钱</span></span>
+        <span class="mk-text">${d.text}</span>
+        <span class="muted small">剩 ${left}</span>
+      </button>`;
+    }).join('');
+    return `<div class="mk-group"><h4>${title}</h4><div class="mk-grid">${items}</div></div>`;
+  }).join('');
+  return `<section class="panel market"><h3>市场 ${myTurn ? `<small>你有 ${me.money} 钱</small>` : ''}</h3>${html}
+    <p class="hint">买的牌进弃牌堆，洗牌后才会抽到。料是一次性的，打出就没了。</p></section>`;
+}
+
+function overHTML() {
+  const r = game.result;
+  const winners = r.winners.map((id) => game.players[id].name).join('、');
+  const iWon = r.winners.includes(ME);
+  const ranked = game.players.slice().sort((a, b) => game.score(b) - game.score(a));
+  return `<div class="overlay"><div class="dialog">
+    <h2>${iWon ? '你赢了！' : '游戏结束'}</h2>
+    <p>${esc(winners)} ${r.reason === 'top' ? '守住了顶流' : `在 ${CONFIG.maxRounds} 轮结束时咖位最高`}（第 ${r.round} 轮）</p>
+    <ol>${ranked.map((p) => `<li>${esc(p.name)}${p.isAI ? `（${AI_STYLES[p.style]}）` : ''} · ${TIER_NAMES[p.tier]} · 热度 ${p.heat} · 黑粉 ${game.antiCount(p)}</li>`).join('')}</ol>
+    <button class="big" data-act="restart">再来一局</button>
+    <button data-act="close-over">看看战况</button>
+  </div></div>`;
+}
+
+function modalHTML() {
+  return `<div class="overlay"><div class="dialog">
+    <h3>${modal.title}</h3>
+    <div class="opts">${modal.options.map((o, i) => `<button class="opt" data-act="pick" data-i="${i}">${o.label}${o.sub ? `<small>${o.sub}</small>` : ''}</button>`).join('')}</div>
+    <button data-act="cancel">取消</button>
+  </div></div>`;
+}
+
+function rulesHTML() {
+  return `<div class="overlay"><div class="dialog rules">
+    <h3>规则速查</h3>
+    <ol>
+      <li>每轮先翻一张公共事件，每家爱豆发一张通告。</li>
+      <li>轮到你时，先拿底薪（二线 1 钱，一线和顶流 2 钱）。</li>
+      <li>打出手牌。粉丝牌给钱或人。行动牌和料照牌上写的做。</li>
+      <li>把人派到通告上，派够数就算跟进。同类型通告派人最多的一家额外 +2 热度。</li>
+      <li>用剩下的钱去市场买牌，买到的牌进弃牌堆。</li>
+      <li>结束回合，手牌和打出的牌全进弃牌堆，再抽 5 张。没用完的钱和人作废。</li>
+      <li>热度到 10 升一级，升级后热度归 0。掉到 0 以下降一级，热度变 5。二线、一线、顶流有名额。</li>
+      <li>拉踩和黑料会让你吸黑粉，黑粉是废牌。用公益清掉。</li>
+      <li>控评组在别人回合时留在你手里，会自动挡下一张小黑料或大黑料。</li>
+      <li>冲上顶流以后，其他每家都至少轮到一次。之后到你自己回合开始时还在顶流，就赢了。12 轮打完还没人赢，咖位最高的赢。</li>
+    </ol>
+    <p><a href="${RULES_URL}" target="_blank" rel="noopener">完整规则（GitHub）</a></p>
+    <button data-act="close-rules">知道了</button>
+  </div></div>`;
+}
+
+// ---------- choices before playing a card ----------
+
+function ask(title, options, onPick) {
+  modal = { title, options, onPick };
+  render();
+}
+
+function rivalsOptions() {
+  return game.rivals(ME).map((p) => ({
+    label: esc(p.name), sub: `${TIER_NAMES[p.tier]} · 热度 ${p.heat}`, value: p.id,
+  }));
+}
+
+function doPlay(uid, opts) {
+  const res = game.playCard(ME, uid, opts);
+  if (!res.ok) toast(res.error);
+  modal = null;
+  render();
+}
+
+function playFlow(uid) {
+  const me = game.players[ME];
+  const card = me.hand.find((c) => c.uid === uid);
+  if (!card) return;
+  const why = game.canPlay(ME, card);
+  if (why) { toast(why); return; }
+  const kind = game.needs(card.id);
+  if (!kind) { doPlay(uid, {}); return; }
+  if (kind === 'resource') {
+    ask('路人粉', [{ label: '+1 钱', value: 'money' }, { label: '+1 人', value: 'people' }],
+      (v) => doPlay(uid, { resource: v }));
+  } else if (kind === 'amount') {
+    const max = Math.min(3, me.money);
+    const opts = [];
+    for (let k = max; k >= 1; k--) opts.push({ label: `花 ${k} 钱`, sub: `+${k * (me.dataBoost ? 2 : 1)} 热度`, value: k });
+    ask('打榜', opts, (v) => doPlay(uid, { amount: v }));
+  } else if (kind === 'target') {
+    ask(`${CARDS[card.id].zh}「${esc(card.story)}」放给谁？`, rivalsOptions(), (v) => doPlay(uid, { target: v }));
+  } else if (kind === 'sasaeng') {
+    ask('私生要挖什么？（掷 3–6 才挖得到）', [
+      { label: '小红料', sub: '给自家用', value: 'mat_red_s' },
+      { label: '小黑料', sub: '扔给对家', value: 'mat_black_s' },
+    ], (v) => doPlay(uid, { take: v }));
+  } else if (kind === 'lift') {
+    ask('拉踩：先选要踩的一家', rivalsOptions(), (trash) => {
+      const lifts = game.players.filter((p) => p.id !== trash).map((p) => ({
+        label: p.id === ME ? `${esc(p.name)}（自家）` : esc(p.name),
+        sub: p.id === ME ? '' : '捧别家等于示好', value: p.id,
+      }));
+      ask('再选要捧的一家', lifts, (lift) => doPlay(uid, { trash, lift }));
+    });
+  }
+}
+
+// ---------- input ----------
+
+app.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]');
+  if (!el) return;
+  const act = el.dataset.act;
+  switch (act) {
+    case 'ais': setup.ais = Number(el.dataset.n); setup.name = document.getElementById('idol-name').value; render(); break;
+    case 'start': startGame(); break;
+    case 'restart':
+      if (game && !game.over && !confirm('放弃这局重新开始？')) return;
+      clearTimeout(aiTimer); game = null; modal = null; hideOver = false; render(); break;
+    case 'rules': showRules = true; render(); break;
+    case 'close-rules': showRules = false; render(); break;
+    case 'close-over': hideOver = true; render(); break;
+    case 'play': playFlow(Number(el.dataset.uid)); break;
+    case 'pick': { const o = modal.options[Number(el.dataset.i)]; const f = modal.onPick; modal = null; f(o.value); break; }
+    case 'cancel': modal = null; render(); break;
+    case 'commit': { const r = game.commitPeople(ME, Number(el.dataset.n)); if (!r.ok) toast(r.error); render(); break; }
+    case 'bulk': {
+      const me = game.players[ME];
+      me.hand.filter((c) => c.id === 'fan_passerby').forEach((c) => game.playCard(ME, c.uid, { resource: el.dataset.res }));
+      render(); break;
+    }
+    case 'festival': { const r = game.festival(ME); if (!r.ok) toast(r.error); render(); break; }
+    case 'buy': { const r = game.buy(ME, el.dataset.id); if (!r.ok) toast(r.error); else toast(`买了${CARDS[el.dataset.id].zh}，进了弃牌堆`); render(); break; }
+    case 'end': {
+      const me = game.players[ME];
+      const unspent = [];
+      if (me.hand.some((c) => c.id !== 'fan_anti')) unspent.push('还有手牌没打');
+      if (me.money > 0) unspent.push(`还有 ${me.money} 钱`);
+      if (me.schedule && !game.followed(me)) unspent.push('通告还没跟');
+      if (unspent.length && !confirm(`${unspent.join('，')}。确定结束回合？`)) return;
+      game.endTurn(ME);
+      runAI();
+      break;
+    }
+    default: break;
+  }
+});
+
+app.addEventListener('change', (ev) => {
+  if (ev.target.dataset.act === 'speed') speed = ev.target.value;
+});
+
+render();
