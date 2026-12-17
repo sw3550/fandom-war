@@ -14,7 +14,7 @@ New in v0.3
 
 - Unplayed cards stay in your hand. After drawing at the end of your turn, discard down to 7 cards. Anti-fans cannot be kept.
 - A how-to-play guide on the start screen (第一次玩？先看怎么玩).
-- **超话考古**, a review record of the whole game. It lists every turn of every player, with the hand, money, market and each choice. Open it from the top bar or the end screen and download it as a `.md` file.
+- **动态**, a review record of the whole game. It lists every turn of every player, with the hand, money, market and each choice. Open it from the top bar or the end screen and download it as a `.md` file.
 
 ## Play
 
@@ -35,7 +35,7 @@ fandom-war/
 │   ├── data.js         every card, schedule, event and number
 │   ├── engine.js       the rules (no screen code, runs in Node too)
 │   ├── ai.js           AI opponents
-│   ├── record.js       builds the 超话考古 review record
+│   ├── record.js       builds the 动态 review record
 │   ├── guide.js        the how-to-play pages
 │   └── ui.js           draws the screen and handles clicks
 ├── tools/

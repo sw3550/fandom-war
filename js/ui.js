@@ -235,7 +235,7 @@ function logHTML() {
     const cls = [e.kind || '', e.target === ME ? 'hit' : '', e.who === ME ? 'mine' : ''].join(' ');
     return `<li class="${cls}">${esc(e.text)}</li>`;
   }).join('');
-  return `<section class="panel log"><h3>动态</h3><ul>${items}</ul></section>`;
+  return `<section class="panel log"><h3>最近动态</h3><ul>${items}</ul></section>`;
 }
 
 function cardHTML(card, clickable, opts = {}) {
@@ -350,7 +350,7 @@ function overHTML() {
     <p>${esc(winners)} ${r.reason === 'top' ? '守住了顶流' : `在 ${CONFIG.maxRounds} 轮结束时咖位最高`}（第 ${r.round} 轮）</p>
     <ol>${ranked.map((p) => `<li>${esc(p.name)}${p.isAI ? `（${AI_STYLES[p.style]}）` : ''} · ${TIER_NAMES[p.tier]} · 热度 ${p.heat} · 黑粉 ${game.antiCount(p)}</li>`).join('')}</ol>
     <button class="big" data-act="restart">再来一局</button>
-    <button data-act="record">看${RECORD_NAME}（复盘记录）</button>
+    <button data-act="record">看本局${RECORD_NAME}（复盘记录）</button>
     <button data-act="close-over">看看战况</button>
   </div></div>`;
 }

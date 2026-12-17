@@ -48,7 +48,7 @@ A log of what was decided and the reason. Add new entries at the bottom.
 
 20. **Anti-fans cannot be kept.** A player could otherwise hold anti-fans in hand forever. They would then never be drawn again, and attacks would cost less than intended.
 
-21. **Each game produces a review record, called 超话考古.** 考古 is fan slang for digging through old posts. The record lists every turn with the hand, money, market, and every choice made. It can be downloaded as a Markdown file for playtest notes. The name is set in one place in `js/record.js`.
+21. **Each game produces a review record, called 动态.** It was first called 超话考古 (考古 is fan slang for digging through old posts), but that name felt odd. The side panel that shows the latest events is now called 最近动态. The record lists every turn with the hand, money, market, and every choice made. It can be downloaded as a Markdown file for playtest notes. The name is set in one place in `js/record.js`.
 
 22. **The start screen has a 7-page how-to-play guide.** The rules quick reference was too short for a first game.
 

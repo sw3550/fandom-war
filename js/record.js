@@ -6,7 +6,7 @@ import {
 } from './data.js';
 
 // The name shown on screen and in the file. Change it here.
-export const RECORD_NAME = '超话考古';
+export const RECORD_NAME = '动态';
 export const RULES_VERSION = 'v0.4';
 
 // "路人粉 ×3、打榜" from a list of labels. Kept cards are marked.
