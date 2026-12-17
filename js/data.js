@@ -20,6 +20,10 @@ export const CONFIG = {
   handLimit: 7,
   // Unspent money is saved for your next turn, minus this much (后援会开销).
   savingsFee: 1,
+  // 打榜 is an action. Spending more than this in one turn triggers 限制令:
+  // 1 anti-fan for each coin over it.
+  chartFreeLimit: 3,
+  charityCost: 3,
   heatToPromote: 10,
   heatAfterPromote: 0,
   heatAfterDemote: 5,
@@ -27,7 +31,7 @@ export const CONFIG = {
   starter: { fan_passerby: 8 },
 };
 
-// cat: fan | anti | action | black | red
+// cat: fan | anti | black | red
 // market: how many copies are in the market at the start
 export const CARDS = {
   fan_passerby: { zh: '路人粉', en: 'Passerby Fan', cat: 'fan', cost: null, market: 0,
@@ -35,28 +39,21 @@ export const CARDS = {
   fan_spender: { zh: '氪金粉', en: 'Big Spender', cat: 'fan', cost: 5, market: 8,
     text: '+3 钱' },
   fan_data: { zh: '数据粉', en: 'Data Fan', cat: 'fan', cost: 3, market: 8,
-    text: '+1 人。本回合每张打榜的热度翻倍' },
+    text: '+1 人。本回合打榜的热度翻倍' },
   fan_fansite: { zh: '站姐', en: 'Fansite Master', cat: 'fan', cost: 4, market: 8,
     text: '+1 人。本回合跟了通告就 +2 热度' },
   fan_bigfan: { zh: '大粉', en: 'Big Fan', cat: 'fan', cost: 5, market: 8,
     text: '+1 人，再抽 2 张牌' },
   fan_squad: { zh: '控评组', en: 'Comment Squad', cat: 'fan', cost: 3, market: 8,
-    text: '+1 人。别人回合时它在你手里，会自动挡下一张小黑料或大黑料' },
+    text: '+1 人。别人回合时它在你手里，会自动挡下一张小黑料或大黑料，或者挡下拉踩里踩你的那一半' },
   fan_sasaeng: { zh: '私生', en: 'Sasaeng', cat: 'fan', cost: 2, market: 6,
     text: '掷骰。3–6 免费拿一张小红料或小黑料进手牌。1–2 被扒，−3 热度并吸 1 黑粉' },
   fan_anti: { zh: '黑粉', en: 'Anti-fan', cat: 'anti', cost: null, market: 30,
-    text: '没有用，只占位置。用公益清掉' },
+    text: '没有用，只占位置。做公益清掉' },
 
-  act_chart: { zh: '打榜', en: 'Chart Voting', cat: 'action', cost: 2, market: 10,
-    text: '花最多 3 钱，每 1 钱 +1 热度' },
-  act_lift: { zh: '拉踩', en: 'Lift-and-Trash', cat: 'action', cost: 4, market: 8,
-    text: '花 1 人。踩一家 −2 热度，捧一家 +2 热度（可以捧自家）。你吸 1 黑粉' },
-  act_charity: { zh: '公益', en: 'Charity', cat: 'action', cost: 3, market: 8,
-    text: '花 2 钱。清掉手牌和弃牌堆里最多 2 张黑粉，+1 热度' },
-
-  mat_black_s: { zh: '小黑料', en: 'Small Scandal', cat: 'black', cost: 2, market: 8,
+  mat_black_s: { zh: '小黑料', en: 'Small Scandal', cat: 'black', cost: 2, market: 16,
     stories: ['耍大牌', '迟到早退', '营业敷衍', '黑历史照片'],
-    text: '一次性。对家 −2 热度。你吸 1 黑粉' },
+    text: '一次性。对家 −2 热度。你吸 1 黑粉。拉踩要用掉一张小黑料' },
   mat_black_m: { zh: '大黑料', en: 'Big Scandal', cat: 'black', cost: 5, market: 6,
     stories: ['恋爱实锤', '抄袭', '学历造假', '霸凌传闻'],
     text: '一次性。对家 −4 热度。你吸 1 黑粉' },
@@ -77,10 +74,16 @@ export const CARDS = {
 // Order the market is shown in.
 export const MARKET_ORDER = [
   'fan_spender', 'fan_data', 'fan_fansite', 'fan_bigfan', 'fan_squad', 'fan_sasaeng',
-  'act_chart', 'act_lift', 'act_charity',
   'mat_red_s', 'mat_red_m', 'mat_red_l',
   'mat_black_s', 'mat_black_m', 'mat_black_l',
 ];
+
+// Things you can do on your turn without a card.
+export const ACTIONS = {
+  chart: { zh: '打榜', text: `花钱换热度，每 1 钱 +1 热度，数据粉让它翻倍。一回合打榜超过 ${CONFIG.chartFreeLimit} 钱会触发限制令，超出的每 1 钱吸 1 个黑粉` },
+  lift: { zh: '拉踩', text: '每回合一次。用掉一张小黑料和 1 人，踩一家对家 −2 热度，捧一家 +2 热度（可以捧自家）。你吸 1 个黑粉' },
+  charity: { zh: '公益', text: `每回合一次。花 ${CONFIG.charityCost} 钱，清掉手牌和弃牌堆里最多 2 个黑粉，自家 +1 热度` },
+};
 
 // Two copies of each are put in the schedule deck.
 export const SCHEDULES = [

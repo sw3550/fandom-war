@@ -7,7 +7,7 @@ import {
   recordMarkdown, recordFileName, RECORD_NAME, RULES_VERSION,
 } from './record.js';
 import {
-  CARDS, MARKET_ORDER, TIER_NAMES, CONFIG, AI_STYLES, DRAW_MODES,
+  CARDS, MARKET_ORDER, TIER_NAMES, CONFIG, AI_STYLES, DRAW_MODES, ACTIONS,
 } from './data.js';
 
 const app = document.getElementById('app');
@@ -289,6 +289,7 @@ function meHTML(me, myTurn) {
         ${me.dataBoost ? '<span class="tag">打榜翻倍中</span>' : ''}
         ${me.fansitePending ? '<span class="tag">跟通告后站姐 +' + 2 * me.fansitePending + '</span>' : ''}</div>
       ${sched}
+      ${actionsHTML(me)}
       <div class="btns">
         ${passers >= 2 ? `<button data-act="bulk" data-res="money">路人粉全换钱</button><button data-act="bulk" data-res="people">路人粉全换人</button>` : ''}
         ${game.eventIs('festival') && !me.festivalUsed ? '<button data-act="festival">粉丝节清 1 黑粉</button>' : ''}
@@ -314,6 +315,23 @@ function meHTML(me, myTurn) {
   </section>`;
 }
 
+function actionsHTML(me) {
+  const btn = (id, extra) => {
+    const why = game.canAct(ME, id);
+    return `<button class="act-btn" data-act="do-${id}" ${why ? 'disabled' : ''} title="${esc(why || ACTIONS[id].text)}">
+      <b>${ACTIONS[id].zh}</b><small>${extra}</small></button>`;
+  };
+  const left = Math.max(0, CONFIG.chartFreeLimit - me.chartSpent);
+  const chartNote = left > 0 ? `本回合还能花 ${left} 钱不触发限制令` : '再打就会触发限制令';
+  const smalls = me.hand.filter((c) => c.id === 'mat_black_s').length;
+  const liftNote = me.liftUsed ? '这回合拉踩过了' : `小黑料 + 1 人 · 手里有 ${smalls} 张小黑料`;
+  const charityNote = me.charityUsed ? '这回合做过了' : `${CONFIG.charityCost} 钱 · 清 2 个黑粉 +1 热度`;
+  return `<div class="actions-box">
+    <div class="muted small">动作（不用牌，回合里随时做）</div>
+    <div class="btns">${btn('chart', chartNote)}${btn('lift', liftNote)}${btn('charity', charityNote)}</div>
+  </div>`;
+}
+
 function deckSummary(p) {
   const counts = {};
   for (const c of game.allCards(p)) counts[c.id] = (counts[c.id] || 0) + 1;
@@ -324,7 +342,6 @@ function deckSummary(p) {
 function marketHTML(me, myTurn) {
   const groups = [
     ['粉丝', (d) => d.cat === 'fan'],
-    ['行动', (d) => d.cat === 'action'],
     ['红料', (d) => d.cat === 'red'],
     ['黑料', (d) => d.cat === 'black'],
   ];
@@ -374,15 +391,16 @@ function rulesHTML() {
     <ol>
       <li>每轮先翻一张公共事件，每家爱豆发一张通告。</li>
       <li>轮到你时，先拿底薪（二线 1 钱，一线和顶流 2 钱）。</li>
-      <li>打出手牌。粉丝牌给钱或人。行动牌和料照牌上写的做。</li>
+      <li>打出手牌。粉丝牌给钱或人。料照牌上写的做。</li>
+      <li>不用牌也能做三个动作。打榜是花钱换热度，一回合超过 ${CONFIG.chartFreeLimit} 钱触发限制令，超出的每 1 钱吸 1 个黑粉。拉踩每回合一次，要用掉一张小黑料和 1 人。公益每回合一次，花 ${CONFIG.charityCost} 钱清 2 个黑粉，+1 热度。</li>
       <li>把人派到通告上，派够数就算跟进。同类型通告派人最多的一家额外 +2 热度。</li>
       <li>用剩下的钱去市场买牌，买到的牌进弃牌堆。</li>
       ${game.drawMode === 'refill'
     ? `<li>结束回合，打出的牌进弃牌堆，没打的牌留在手里，手牌补到 ${CONFIG.handSize} 张，至少抽 1 张。黑粉也会留在手里占位置，花 1 人点它处理掉。没用完的人作废。没花完的钱存到下回合，每回合扣 ${CONFIG.savingsFee} 块。</li>`
     : `<li>结束回合，打出的牌进弃牌堆，没打的牌留在手里，再抽 ${CONFIG.handSize} 张。抽完手牌超过 ${CONFIG.handLimit} 张，自己挑牌弃到 ${CONFIG.handLimit} 张。黑粉不能留。没用完的人作废。没花完的钱存到下回合，每回合扣 ${CONFIG.savingsFee} 块。</li>`}
       <li>热度到 10 升一级，升级后热度归 0。掉到 0 以下降一级，热度变 5。二线、一线、顶流有名额。</li>
-      <li>拉踩和黑料会让你吸黑粉，黑粉是废牌。用公益清掉。</li>
-      <li>控评组在别人回合时留在你手里，会自动挡下一张小黑料或大黑料。</li>
+      <li>拉踩、黑料、打榜触发限制令都会让你吸黑粉，黑粉是废牌。做公益清掉。</li>
+      <li>控评组在别人回合时留在你手里，会自动挡下一张小黑料或大黑料，或者挡下拉踩里踩你的那一半。</li>
       <li>冲上顶流以后，其他每家都至少轮到一次。之后到你自己回合开始时还在顶流，就赢了。12 轮打完还没人赢，咖位最高的赢。</li>
     </ol>
     <p><button class="link" data-act="guide">看图文版玩法说明</button> · <a href="${RULES_URL}" target="_blank" rel="noopener">完整规则（GitHub）</a></p>
@@ -421,27 +439,50 @@ function playFlow(uid) {
   if (kind === 'resource') {
     ask('路人粉', [{ label: '+1 钱', value: 'money' }, { label: '+1 人', value: 'people' }],
       (v) => doPlay(uid, { resource: v }));
-  } else if (kind === 'amount') {
-    const max = Math.min(3, me.money);
-    const opts = [];
-    for (let k = max; k >= 1; k--) opts.push({ label: `花 ${k} 钱`, sub: `+${k * (me.dataBoost ? 2 : 1)} 热度`, value: k });
-    ask('打榜', opts, (v) => doPlay(uid, { amount: v }));
   } else if (kind === 'target') {
-    ask(`${CARDS[card.id].zh}「${esc(card.story)}」放给谁？`, rivalsOptions(), (v) => doPlay(uid, { target: v }));
+    const single = () => ask(`${CARDS[card.id].zh}「${esc(card.story)}」放给谁？`, rivalsOptions(), (v) => doPlay(uid, { target: v }));
+    if (card.id === 'mat_black_s' && game.canAct(ME, 'lift') === null) {
+      ask(`小黑料「${esc(card.story)}」怎么用？`, [
+        { label: '拿来拉踩', sub: '再花 1 人，踩一家 −2，捧一家 +2', value: 'lift' },
+        { label: '单独放出', sub: '对家 −2', value: 'single' },
+      ], (v) => (v === 'lift' ? liftFlow(uid) : single()));
+    } else {
+      single();
+    }
   } else if (kind === 'sasaeng') {
     ask('私生要挖什么？（掷 3–6 才挖得到）', [
       { label: '小红料', sub: '给自家用', value: 'mat_red_s' },
       { label: '小黑料', sub: '扔给对家', value: 'mat_black_s' },
     ], (v) => doPlay(uid, { take: v }));
-  } else if (kind === 'lift') {
-    ask('拉踩：先选要踩的一家', rivalsOptions(), (trash) => {
-      const lifts = game.players.filter((p) => p.id !== trash).map((p) => ({
-        label: p.id === ME ? `${esc(p.name)}（自家）` : esc(p.name),
-        sub: p.id === ME ? '' : '捧别家等于示好', value: p.id,
-      }));
-      ask('再选要捧的一家', lifts, (lift) => doPlay(uid, { trash, lift }));
-    });
   }
+}
+
+function doAct(fn) {
+  const res = fn();
+  if (!res.ok) toast(res.error);
+  modal = null;
+  render();
+}
+
+function chartFlow() {
+  const me = game.players[ME];
+  const mult = me.dataBoost ? 2 : 1;
+  const opts = [];
+  for (let k = me.money; k >= 1; k--) {
+    const over = Math.max(0, me.chartSpent + k - CONFIG.chartFreeLimit) - Math.max(0, me.chartSpent - CONFIG.chartFreeLimit);
+    opts.push({ label: `花 ${k} 钱`, sub: `+${k * mult} 热度${over ? `，限制令吸 ${over} 个黑粉` : ''}`, value: k });
+  }
+  ask(`打榜${me.dataBoost ? '（数据粉翻倍）' : ''}`, opts, (v) => doAct(() => game.chart(ME, v)));
+}
+
+function liftFlow(uid = null) {
+  ask('拉踩：先选要踩的一家', rivalsOptions(), (trash) => {
+    const lifts = game.players.filter((p) => p.id !== trash).map((p) => ({
+      label: p.id === ME ? `${esc(p.name)}（自家）` : esc(p.name),
+      sub: p.id === ME ? '' : '捧别家等于示好', value: p.id,
+    }));
+    ask('再选要捧的一家', lifts, (lift) => doAct(() => game.lift(ME, { trash, lift, uid })));
+  });
 }
 
 // ---------- input ----------
@@ -492,6 +533,9 @@ app.addEventListener('click', (ev) => {
       me.hand.filter((c) => c.id === 'fan_passerby').forEach((c) => game.playCard(ME, c.uid, { resource: el.dataset.res }));
       render(); break;
     }
+    case 'do-chart': chartFlow(); break;
+    case 'do-lift': liftFlow(); break;
+    case 'do-charity': doAct(() => game.charity(ME)); break;
     case 'festival': { const r = game.festival(ME); if (!r.ok) toast(r.error); render(); break; }
     case 'buy': { const r = game.buy(ME, el.dataset.id); if (!r.ok) toast(r.error); else toast(`买了${CARDS[el.dataset.id].zh}，进了弃牌堆`); render(); break; }
     case 'end': {

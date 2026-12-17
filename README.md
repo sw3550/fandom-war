@@ -4,7 +4,15 @@ A deck-building card game about rival fan groups. Each player runs the fan club 
 
 The game treats fandom as a form of political mobilization. Players are fan leaders (粉头). They organize people, assign tasks, set the message, and pick the enemy. Alliances form and break as the game goes on.
 
-**Status** v0.6. A playable web version against AI opponents. All numbers are placeholders for playtesting.
+**Status** v0.7. A playable web version against AI opponents. All numbers are placeholders for playtesting.
+
+New in v0.7
+
+- 打榜, 拉踩 and 公益 are actions, not cards. Anyone can take them on their turn without a card. They are no longer sold in the market. See `docs/cards/actions.md`.
+- 打榜 past 3 coins in one turn triggers 限制令. Each extra coin gives 1 anti-fan.
+- 拉踩 is once per turn and uses up one 小黑料 from your hand plus 1 person. 控评组 blocks only the trash half.
+- 公益 is once per turn and costs 3 money.
+- The market has 16 小黑料 (was 8).
 
 New in v0.6
 

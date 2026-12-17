@@ -215,3 +215,9 @@ button.link { border: none; background: none; padding: 4px 0; color: var(--accen
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30;
   background: var(--ink); color: #fff; padding: 8px 14px; border-radius: 20px; font-size: 14px;
 }
+
+/* actions */
+.actions-box { background: #f6f3fb; border-radius: 8px; padding: 6px 8px; margin: 6px 0; }
+.act-btn { display: inline-flex; flex-direction: column; align-items: flex-start; text-align: left; border-left: 3px solid var(--action); }
+.act-btn b { color: var(--action); }
+.act-btn small { color: var(--muted); font-size: 11px; }

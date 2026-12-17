@@ -1,16 +1,13 @@
 id,name_zh,name_en,category,cost,count,effect
 fan_passerby,路人粉,Passerby Fan,fan,0,40,"Gain 1 money or 1 person. Starter only (8 per player, 5 players)."
 fan_spender,氪金粉,Big Spender,fan,5,8,Gain 3 money.
-fan_data,数据粉,Data Fan,fan,3,8,"Gain 1 person. Chart Voting gives double heat this turn."
+fan_data,数据粉,Data Fan,fan,3,8,"Gain 1 person. Chart voting (an action) gives double heat this turn."
 fan_fansite,站姐,Fansite Master,fan,4,8,"Gain 1 person. If you follow your schedule this turn, gain 2 heat."
 fan_bigfan,大粉,Big Fan,fan,5,8,"Gain 1 person. Draw 2 cards."
-fan_squad,控评组,Comment Squad,fan,3,8,"Gain 1 person. Discard from hand to cancel a 小黑料 or 大黑料 played on you."
+fan_squad,控评组,Comment Squad,fan,3,8,"Gain 1 person. Discard from hand to cancel a 小黑料 or 大黑料 played on you, or the trash half of a 拉踩."
 fan_sasaeng,私生,Sasaeng,fan,2,6,"Roll a die. 3-6 take a 小红料 or 小黑料 into hand free. 1-2 lose 3 heat and gain 1 anti-fan."
 fan_anti,黑粉,Anti-fan,fan,,30,No effect. Not for sale.
-act_chart,打榜,Chart Voting,action,2,10,"Spend up to 3 money. Gain that much heat."
-act_lift,拉踩,Lift-and-Trash,action,4,8,"Spend 1 person. One rival -2 heat. Any one idol +2 heat. Gain 1 anti-fan."
-act_charity,公益,Charity,action,3,8,"Spend 2 money. Remove up to 2 anti-fans from hand or discard. Gain 1 heat."
-mat_black_s,小黑料,Small Scandal,material,2,8,"One-shot. Target -2 heat. Gain 1 anti-fan."
+mat_black_s,小黑料,Small Scandal,material,2,16,"One-shot. Target -2 heat. Gain 1 anti-fan. Also used up by 拉踩."
 mat_black_m,大黑料,Big Scandal,material,5,6,"One-shot. Target -4 heat. Gain 1 anti-fan."
 mat_black_l,塌房级,Career-ending Scandal,material,8,2,"One-shot. Target down one tier. Gain 2 anti-fans. Cannot be blocked."
 mat_red_s,小红料,Small Buzz,material,2,8,One-shot. Gain 2 heat.

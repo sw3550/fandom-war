@@ -41,6 +41,7 @@ export class Game {
       money: 0, people: 0, saved: 0,
       schedule: null, committed: 0,
       dataBoost: false, fansitePending: 0, festivalUsed: false,
+      chartSpent: 0, liftUsed: false, charityUsed: false,
       waitingSince: null,
       mustDiscard: 0,
       keptUids: [],
@@ -312,6 +313,9 @@ export class Game {
     p.dataBoost = false;
     p.fansitePending = 0;
     p.festivalUsed = false;
+    p.chartSpent = 0;
+    p.liftUsed = false;
+    p.charityUsed = false;
     p.inPlay = [];
     const startMoney = [saved ? `存款 ${saved} 钱` : '', pay ? `底薪 ${pay} 钱` : ''].filter(Boolean).join('，');
     this.say(`${p.name} 的回合${startMoney ? `（${startMoney}）` : ''}`, { who: p.id, kind: 'turn' });
@@ -476,8 +480,6 @@ export class Game {
     switch (cardId) {
       case 'fan_passerby': return 'resource';
       case 'fan_sasaeng': return 'sasaeng';
-      case 'act_chart': return 'amount';
-      case 'act_lift': return 'lift';
       case 'mat_black_s': case 'mat_black_m': case 'mat_black_l': return 'target';
       default: return null;
     }
@@ -489,11 +491,6 @@ export class Game {
       case 'fan_anti':
         if (this.drawMode !== 'refill') return '黑粉不能打出';
         return p.people >= 1 ? null : '处理黑粉要 1 人';
-      case 'act_chart': return p.money >= 1 ? null : '没有钱';
-      case 'act_lift':
-        if (this.eventIs('clean')) return '清朗行动，本轮不能拉踩';
-        return p.people >= 1 ? null : '需要 1 人';
-      case 'act_charity': return p.money >= 2 ? null : '需要 2 钱';
       default: return null;
     }
   }
@@ -515,12 +512,6 @@ export class Game {
       const t = this.players[opts.target];
       if (!t || t.id === pid) return { ok: false, error: '要选一个对家' };
     }
-    if (card.id === 'act_lift') {
-      const t = this.players[opts.trash];
-      const l = this.players[opts.lift];
-      if (!t || t.id === pid) return { ok: false, error: '要选一家来踩' };
-      if (!l) return { ok: false, error: '要选一家来捧' };
-    }
 
     p.hand.splice(i, 1);
     if (card.id === 'fan_anti') {
@@ -532,10 +523,9 @@ export class Game {
     }
     if (!isMaterial) p.inPlay.push(card);
     const label = card.story ? `${def.zh}「${card.story}」` : def.zh;
-    if (def.cat === 'fan' || def.cat === 'action') {
+    if (def.cat === 'fan') {
       let how = '';
       if (card.id === 'fan_passerby') how = opts.resource === 'people' ? '，换 1 人' : '，换 1 钱';
-      if (card.id === 'act_chart') how = `，花 ${Math.max(1, Math.min(Math.min(3, p.money), opts.amount ?? 3))} 钱`;
       this.note(`打出${label}${how}`);
     }
 
@@ -580,31 +570,6 @@ export class Game {
           this.changeHeat(p, -3, '私生被扒');
           this.gainAnti(p, 1);
         }
-        break;
-      }
-      case 'act_chart': {
-        const max = Math.min(3, p.money);
-        const amount = Math.max(1, Math.min(max, opts.amount ?? max));
-        p.money -= amount;
-        const gain = amount * (p.dataBoost ? 2 : 1);
-        this.changeHeat(p, gain, `打榜花 ${amount} 钱${p.dataBoost ? '，数据粉翻倍' : ''}`);
-        break;
-      }
-      case 'act_lift': {
-        p.people -= 1;
-        const t = this.players[opts.trash];
-        const l = this.players[opts.lift];
-        this.say(`${p.name} 拉踩：捧 ${l.name}，踩 ${t.name}`, { who: pid, kind: 'attack', target: t.id });
-        this.changeHeat(t, -2, `被 ${p.name} 踩`);
-        this.changeHeat(l, 2, l.id === pid ? '自捧' : `被 ${p.name} 捧`);
-        this.gainAnti(p, 1 + (this.eventIs('crackdown') ? 1 : 0));
-        break;
-      }
-      case 'act_charity': {
-        p.money -= 2;
-        const k = this.removeAnti(p, 2);
-        this.say(`${p.name} 做公益，清掉 ${k} 个黑粉`, { who: pid });
-        this.changeHeat(p, 1, '公益');
         break;
       }
       case 'mat_black_s':
@@ -685,6 +650,87 @@ export class Game {
     if (!this.piles[id]) this.supply[id] -= 1;
     p.discard.push(this.make(id, story));
     this.say(`${p.name} 买了${def.zh}`, { who: pid });
+    return { ok: true };
+  }
+
+  // ---------- actions (no card needed) ----------
+
+  // Why an action can't be taken right now, or null.
+  canAct(pid, action) {
+    const err = this.check(pid);
+    if (err) return err;
+    const p = this.players[pid];
+    switch (action) {
+      case 'chart': return p.money >= 1 ? null : '没有钱';
+      case 'lift':
+        if (this.eventIs('clean')) return '清朗行动，本轮不能拉踩';
+        if (p.liftUsed) return '这回合拉踩过了';
+        if (!p.hand.some((c) => c.id === 'mat_black_s')) return '拉踩要一张小黑料';
+        return p.people >= 1 ? null : '拉踩要 1 人';
+      case 'charity':
+        if (p.charityUsed) return '这回合做过公益了';
+        return p.money >= CONFIG.charityCost ? null : `公益要 ${CONFIG.charityCost} 钱`;
+      default: return '没有这个动作';
+    }
+  }
+
+  // Money over chartFreeLimit this turn is 限制令: 1 anti-fan per coin.
+  chart(pid, amount) {
+    const why = this.canAct(pid, 'chart');
+    if (why) return { ok: false, error: why };
+    const p = this.players[pid];
+    const k = Math.floor(amount);
+    if (!(k >= 1)) return { ok: false, error: '至少花 1 钱' };
+    if (k > p.money) return { ok: false, error: '钱不够' };
+    const over = (spent) => Math.max(0, spent - CONFIG.chartFreeLimit);
+    const antis = over(p.chartSpent + k) - over(p.chartSpent);
+    p.money -= k;
+    p.chartSpent += k;
+    const gain = k * (p.dataBoost ? 2 : 1);
+    this.changeHeat(p, gain, `打榜花 ${k} 钱${p.dataBoost ? '，数据粉翻倍' : ''}`);
+    if (antis > 0) {
+      this.say(`${p.name} 这回合打榜花了 ${p.chartSpent} 钱，触发限制令`, { who: pid });
+      this.gainAnti(p, antis);
+    }
+    return { ok: true };
+  }
+
+  // Uses up one 小黑料 from hand and 1 person. 控评组 blocks the trash half only.
+  lift(pid, { trash, lift, uid } = {}) {
+    const why = this.canAct(pid, 'lift');
+    if (why) return { ok: false, error: why };
+    const p = this.players[pid];
+    const t = this.players[trash];
+    const l = this.players[lift];
+    if (!t || t.id === pid) return { ok: false, error: '要选一家对家来踩' };
+    if (!l) return { ok: false, error: '要选一家来捧' };
+    let i = uid != null ? p.hand.findIndex((c) => c.uid === uid && c.id === 'mat_black_s') : -1;
+    if (i < 0) i = p.hand.findIndex((c) => c.id === 'mat_black_s');
+    const card = p.hand.splice(i, 1)[0];
+    p.people -= 1;
+    p.liftUsed = true;
+    this.say(`${p.name} 拿小黑料「${card.story}」拉踩：踩 ${t.name}，捧 ${l.name}`, { who: pid, kind: 'attack', target: t.id });
+    const squadAt = t.hand.findIndex((c) => c.id === 'fan_squad');
+    if (squadAt >= 0) {
+      t.discard.push(t.hand.splice(squadAt, 1)[0]);
+      this.say(`${t.name} 的控评组挡下了踩的那一半`, { who: t.id });
+    } else {
+      this.changeHeat(t, -(2 - (this.eventIs('megascandal') ? 1 : 0)), `被 ${p.name} 踩`);
+    }
+    this.changeHeat(l, 2, l.id === pid ? '自捧' : `被 ${p.name} 捧`);
+    this.gainAnti(p, 1 + (this.eventIs('crackdown') ? 1 : 0));
+    return { ok: true };
+  }
+
+  charity(pid) {
+    const why = this.canAct(pid, 'charity');
+    if (why) return { ok: false, error: why };
+    const p = this.players[pid];
+    p.money -= CONFIG.charityCost;
+    p.charityUsed = true;
+    const k = this.removeAnti(p, 2);
+    this.say(`${p.name} 做公益（花 ${CONFIG.charityCost} 钱），清掉 ${k} 个黑粉`, { who: pid });
+    this.changeHeat(p, 1, '公益');
     return { ok: true };
   }
 

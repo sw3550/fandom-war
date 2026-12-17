@@ -10,7 +10,7 @@ Play on a rival idol. You always gain anti-fans for playing them.
 
 | Tier | 中文 | Cost | Cards | Effect | Story names (one card each, repeat to fill the pile) |
 |---|---|---|---|---|---|
-| Small | 小黑料 | 2 | 8 | Target loses 2 heat. You gain 1 anti-fan. | 耍大牌, 迟到早退, 营业敷衍, 黑历史照片 |
+| Small | 小黑料 | 2 | 16 | Target loses 2 heat. You gain 1 anti-fan. Also needed for 拉踩 (see `actions.md`). | 耍大牌, 迟到早退, 营业敷衍, 黑历史照片 |
 | Big | 大黑料 | 5 | 6 | Target loses 4 heat. You gain 1 anti-fan. | 恋爱实锤, 抄袭, 学历造假, 霸凌传闻 |
 | Career-ending | 塌房级 | 8 | 2 | Target moves down one tier (heat set to 5). If the target is in 三线, its heat drops to 0. You gain 2 anti-fans. Comment Squad cannot block this. | 偷税漏税, 阴阳合同 |
 

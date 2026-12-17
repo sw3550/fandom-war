@@ -26,16 +26,17 @@ Raise your idol's status (咖位). Status has four tiers. The top tier holds onl
 ## Card types
 
 1. **Fan cards (粉丝牌)** give you money or people, and some have extra effects.
-2. **Action cards (行动牌)** let you do things such as chart voting, lift-and-trash, and charity.
-3. **Materials (料)** are one-shot red or black news. Once played they leave the game.
+2. **Materials (料)** are one-shot red or black news. Once played they leave the game.
+
+Chart voting (打榜), lift-and-trash (拉踩) and charity (公益) are **actions**, not cards. Any player can take them on their turn. See `cards/actions.md`.
 4. **Schedule cards (通告牌)** are dealt to each idol every round.
 5. **Public events (公共事件)** change the rules for one round.
 
-Fan cards, action cards, and materials go into your deck. Schedules and public events come from shared decks on the table.
+Fan cards and materials go into your deck. Schedules and public events come from shared decks on the table.
 
 ## Components (first prototype)
 
-- Fan, action, and material cards (see `cards/`)
+- Fan cards and materials (see `cards/`)
 - 12 schedule cards, 8 public event cards
 - One idol card per player (just a name and a color)
 - A status board with four tiers and slots (see `04-heat-and-tiers.md`)

@@ -17,7 +17,8 @@ Starting with the first player and going clockwise, each player takes one full t
 1. **Base pay.** Take money tokens by your tier. 三线 gets 0, 二线 gets 1, 一线 gets 2. Add any money you saved last turn.
 2. **Play cards.** Play cards from your hand in any order.
    - Fan cards add money or people for this turn.
-   - Action cards and materials do what they say.
+   - Materials do what they say.
+   - **Actions.** Any time in your turn you may chart vote (打榜), lift-and-trash (拉踩, once per turn, uses a 小黑料 and 1 person) and do charity (公益, once per turn, 3 money). Chart voting past 3 coins in a turn gives anti-fans (限制令). See `cards/actions.md`.
    - To follow your schedule, place people tokens on your schedule card. You need at least the number it shows. You may place extra people. Extra people help you win the schedule contest in Phase 4.
 3. **Buy cards.** Spend any money you have left to buy cards from the market. You may buy as many as you can pay for. Bought cards go to your discard pile.
 4. **Clean up.** Put all played cards in your discard pile. Materials you played leave the game instead.

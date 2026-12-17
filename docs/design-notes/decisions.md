@@ -109,3 +109,24 @@ With 3 players, attacks drop from 3.7 to 2.5 per game. Attacking costs more in �
     补到 5 张 gives almost the same numbers. A 10-card deck of 路人粉 was also tested and was no different from 8.
 
     The economy now turns. Players buy three times as many cards, and fighting goes up a lot. But 打榜 was the main source of heat. The AI almost never buys it from the market, so heat now comes only from schedules and red materials, and most games run out at round 12 before anyone holds 顶流. Open question: should games be allowed to run long, or should heat come faster in another way?
+
+## v0.7
+
+28. **打榜, 拉踩 and 公益 are actions, not cards.** In a test game the player bought 打榜 from the market and expected it to give heat at once, with 数据粉 doubling it. That is how 打榜 should work. Once 打榜 was an action, the other two action cards were moved as well, so a turn now has one menu of actions (follow the schedule, buy, 打榜, 拉踩, 公益) and the deck holds only fans and materials. Each action got its own limit, because without cards nothing else limits them.
+
+    - **打榜** has no cap, but spending more than 3 coins on it in one turn triggers 限制令. Each coin over 3 gives 1 anti-fan. Passers-by think the fans are buying the charts.
+    - **拉踩** is once per turn and uses up one 小黑料 from hand plus 1 person. It gives 1 anti-fan in total. Only 小黑料 can be used. 大黑料 was considered (−4 and +2 in one action) and rejected because it would make one action swing 6 heat. 控评组 blocks the trash half. The lift still happens. 行业大瓜 and 平台整顿 apply to 拉踩 the same way as to black materials.
+    - **公益** is once per turn and costs 3 money (was 2). It still removes up to 2 anti-fans and gives 1 heat. The once-per-turn limit is a first try.
+    - Needing a 小黑料 for 拉踩 gives people a reason to buy black materials, which players had stopped doing. The market now has 16 小黑料. With 12, the AI emptied the pile in most games.
+
+    AI test numbers, 500 games each, 4 players
+
+    | | 抽 5 张 | 补到 5 张 |
+    |---|---|---|
+    | Average rounds | 9.9 | 9.8 |
+    | Games ended by 顶流 | 91% | 95% |
+    | Attacks per game | 11.4 | 10.6 |
+    | Win rate, climber / fighter / builder | 1.49 / 0.72 / 0.79 | 1.73 / 0.68 / 0.59 |
+
+    Per game in 抽 5 张, across all 4 players: about 18 打榜 actions giving 43 heat, 限制令 about once, 8 拉踩, 5 公益. Cards bought per game is about 17, and 14 of those are 小黑料. The AI spends most of its money on 打榜 and buys few fans. A free 打榜 at 1 heat per coin may beat building the deck. This needs a human test. The AI rules for the new actions are guesses (non-climbers buy before they chart, and everyone charts past 3 coins only when that reaches the next tier).
+

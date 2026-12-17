@@ -7,7 +7,7 @@ import {
 
 // The name shown on screen and in the file. Change it here.
 export const RECORD_NAME = '动态';
-export const RULES_VERSION = 'v0.5';
+export const RULES_VERSION = 'v0.7';
 
 // "路人粉 ×3、打榜" from a list of labels. Kept cards are marked.
 function groupCards(items) {
