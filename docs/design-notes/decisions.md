@@ -72,3 +72,21 @@ AI test numbers, 500 games each, 4 players
 | Win rate, climber / fighter / builder | 1.37 / 1.00 / 0.62 | 1.57 / 0.99 / 0.44 |
 
 With 3 players, attacks drop from 3.7 to 2.5 per game. Attacking costs more in 补到 5 张, as intended. The builder AI does worse, probably because it holds cards it will not play and draws fewer new ones.
+
+## v0.5
+
+25. **The review record is now called 动态.** 超话考古 felt odd. The side panel with the latest events is renamed 最近动态 so the two don't share a name.
+
+26. **Unspent money is saved, minus 1 per turn.** Players wanted money to carry over. Decision 19 warned that saving lets a player sit out several turns and then make one huge play. The fee of 1 per turn (后援会开销) makes long saving cost something, and 1 coin left over is simply lost. People are still lost at the end of the turn. This changes decision 5 for money. Keeping cards in hand (decision 19) and both draw modes (decision 23) stay as they are.
+
+    The AI now saves when the card it wants most costs 5 or more and it can afford it next turn after the fee. This saving rule is a guess. Without it, the AI never left more than 1 coin, and the new rule changed nothing in the simulator.
+
+    AI test numbers with saving, 500 games each, 4 players
+
+    | | 抽 5 张 | 补到 5 张 |
+    |---|---|---|
+    | Average rounds | 9.2 (was 9.6) | 9.0 (was 9.5) |
+    | Attacks per game | 4.3 (was 6.7) | 2.8 (was 4.6) |
+    | Win rate, climber / fighter / builder | 1.50 / 0.91 / 0.59 | 1.73 / 0.92 / 0.35 |
+
+    塌房级 is now bought about once every two games (it was almost never bought). Attacks drop because the AI skips cheap black materials while it saves. These numbers say more about the AI's saving rule than about the money rule itself.

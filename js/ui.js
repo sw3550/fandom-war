@@ -225,7 +225,7 @@ function idolsHTML() {
       <div><b>${esc(p.name)}</b> ${p.isAI ? `<span class="tag">${AI_STYLES[p.style]}</span>` : '<span class="tag you">你</span>'}
         <span class="muted">${TIER_NAMES[p.tier]} · 热度 ${p.heat}</span></div>
       <div class="sched">${scheduleText(p)}</div>
-      <div class="muted small">牌组共 ${game.allCards(p).length} 张 · 黑粉 ${game.antiCount(p)} · 手牌 ${p.hand.length}</div>
+      <div class="muted small">牌组共 ${game.allCards(p).length} 张 · 黑粉 ${game.antiCount(p)} · 手牌 ${p.hand.length}${p.saved ? ` · 存款 ${p.saved} 钱` : ''}</div>
     </div>`).join('');
   return `<section class="panel idols"><h3>各家情况</h3>${rows}</section>`;
 }
@@ -247,6 +247,11 @@ function cardHTML(card, clickable, opts = {}) {
     ${card.story ? `<div class="c-story">「${esc(card.story)}」</div>` : ''}
     <div class="c-text">${card.id === 'fan_anti' && game && game.drawMode === 'refill' ? '赖在手里占位置。花 1 人点它处理掉' : d.text}</div>
   </div>`;
+}
+
+function saveHint(me) {
+  if (me.money <= 0) return '';
+  return `剩下的 ${me.money} 钱扣 ${CONFIG.savingsFee} 块后，存 ${Math.max(0, me.money - CONFIG.savingsFee)} 钱到下回合。`;
 }
 
 function discardHTML(me) {
@@ -293,9 +298,9 @@ function meHTML(me, myTurn) {
   if (myTurn && game.drawMode === 'refill') {
     const left = me.hand.length;
     const next = Math.max(1, CONFIG.handSize - left);
-    drawHint = `<p class="hint">结束回合后手牌补到 ${CONFIG.handSize} 张。现在手里 ${left} 张，会抽 ${next} 张新牌。</p>`;
+    drawHint = `<p class="hint">结束回合后手牌补到 ${CONFIG.handSize} 张。现在手里 ${left} 张，会抽 ${next} 张新牌。${saveHint(me)}</p>`;
   } else if (myTurn) {
-    drawHint = `<p class="hint">结束回合后再抽 ${CONFIG.handSize} 张，超过 ${CONFIG.handLimit} 张要弃牌。黑粉会自动弃掉。</p>`;
+    drawHint = `<p class="hint">结束回合后再抽 ${CONFIG.handSize} 张，超过 ${CONFIG.handLimit} 张要弃牌。黑粉会自动弃掉。${saveHint(me)}</p>`;
   }
   const who = game.over ? '游戏结束' : (myTurn ? '你的回合 · 点手牌打出，再去市场买牌' : `等 ${esc(game.cur.name)} 行动…`);
   return `<section class="panel me-panel ${myTurn ? 'active' : ''}">
@@ -373,8 +378,8 @@ function rulesHTML() {
       <li>把人派到通告上，派够数就算跟进。同类型通告派人最多的一家额外 +2 热度。</li>
       <li>用剩下的钱去市场买牌，买到的牌进弃牌堆。</li>
       ${game.drawMode === 'refill'
-    ? `<li>结束回合，打出的牌进弃牌堆，没打的牌留在手里，手牌补到 ${CONFIG.handSize} 张，至少抽 1 张。黑粉也会留在手里占位置，花 1 人点它处理掉。没用完的钱和人作废。</li>`
-    : `<li>结束回合，打出的牌进弃牌堆，没打的牌留在手里，再抽 ${CONFIG.handSize} 张。抽完手牌超过 ${CONFIG.handLimit} 张，自己挑牌弃到 ${CONFIG.handLimit} 张。黑粉不能留。没用完的钱和人作废。</li>`}
+    ? `<li>结束回合，打出的牌进弃牌堆，没打的牌留在手里，手牌补到 ${CONFIG.handSize} 张，至少抽 1 张。黑粉也会留在手里占位置，花 1 人点它处理掉。没用完的人作废。没花完的钱存到下回合，每回合扣 ${CONFIG.savingsFee} 块。</li>`
+    : `<li>结束回合，打出的牌进弃牌堆，没打的牌留在手里，再抽 ${CONFIG.handSize} 张。抽完手牌超过 ${CONFIG.handLimit} 张，自己挑牌弃到 ${CONFIG.handLimit} 张。黑粉不能留。没用完的人作废。没花完的钱存到下回合，每回合扣 ${CONFIG.savingsFee} 块。</li>`}
       <li>热度到 10 升一级，升级后热度归 0。掉到 0 以下降一级，热度变 5。二线、一线、顶流有名额。</li>
       <li>拉踩和黑料会让你吸黑粉，黑粉是废牌。用公益清掉。</li>
       <li>控评组在别人回合时留在你手里，会自动挡下一张小黑料或大黑料。</li>
@@ -492,7 +497,7 @@ app.addEventListener('click', (ev) => {
     case 'end': {
       const me = game.players[ME];
       const unspent = [];
-      if (me.money > 0) unspent.push(`还有 ${me.money} 钱没花，会作废`);
+      if (me.money === 1) unspent.push('还剩 1 钱，扣掉开销就没了');
       if (me.people > 0) unspent.push(`还有 ${me.people} 人没用，会作废`);
       if (me.schedule && !game.followed(me)) unspent.push('通告还没跟');
       if (unspent.length && !confirm(`${unspent.join('，')}。确定结束回合？`)) return;

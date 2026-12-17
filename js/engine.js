@@ -38,7 +38,7 @@ export class Game {
       tier: 0,
       heat: 0,
       deck: [], hand: [], discard: [], inPlay: [],
-      money: 0, people: 0,
+      money: 0, people: 0, saved: 0,
       schedule: null, committed: 0,
       dataBoost: false, fansitePending: 0, festivalUsed: false,
       waitingSince: null,
@@ -304,20 +304,25 @@ export class Game {
       this.finish([p.id], 'top');
       return;
     }
-    p.money = this.basePay(p);
+    const saved = p.saved;
+    const pay = this.basePay(p);
+    p.money = saved + pay;
+    p.saved = 0;
     p.people = 0;
     p.dataBoost = false;
     p.fansitePending = 0;
     p.festivalUsed = false;
     p.inPlay = [];
-    this.say(`${p.name} 的回合${p.money ? `（底薪 ${p.money} 钱）` : ''}`, { who: p.id, kind: 'turn' });
+    const startMoney = [saved ? `存款 ${saved} 钱` : '', pay ? `底薪 ${pay} 钱` : ''].filter(Boolean).join('，');
+    this.say(`${p.name} 的回合${startMoney ? `（${startMoney}）` : ''}`, { who: p.id, kind: 'turn' });
     this.turnRec = {
       pid: p.id,
       tier: p.tier,
       heat: p.heat,
       antis: this.antiCount(p),
       deckSize: this.allCards(p).length,
-      basePay: p.money,
+      basePay: pay,
+      saved,
       hand: p.hand.map((c) => ({ label: this.label(c), kept: p.keptUids.includes(c.uid) })),
       market: this.marketSnapshot(),
       actions: [],
@@ -329,7 +334,7 @@ export class Game {
   }
 
   // End of turn: played cards go to the discard pile, unplayed cards stay in
-  // hand, unspent money and people are lost, then draw. If the hand is now over
+  // hand, unspent money is saved minus a fee, unspent people are lost, then draw. If the hand is now over
   // the limit, the turn waits for discardExcess() before moving on.
   endTurn(pid) {
     const p = this.players[pid];
@@ -343,15 +348,16 @@ export class Game {
       p.discard.push(...p.hand.filter((c) => c.id === 'fan_anti'));
       p.hand = p.hand.filter((c) => c.id !== 'fan_anti');
     }
+    // Money is saved minus a fee. People are lost.
+    p.saved = Math.max(0, p.money - CONFIG.savingsFee);
     if (this.turnRec) {
       this.turnRec.leftMoney = p.money;
+      this.turnRec.savedNext = p.saved;
       this.turnRec.leftPeople = p.people;
       this.turnRec.kept = p.hand.map((c) => this.label(c));
     }
-    if (p.money > 0 || p.people > 0) {
-      const lost = [p.money ? `${p.money} 钱` : '', p.people ? `${p.people} 人` : ''].filter(Boolean).join('、');
-      this.say(`${p.name} 没用完的 ${lost} 作废`, { who: p.id });
-    }
+    if (p.saved > 0) this.say(`${p.name} 存下 ${p.saved} 钱`, { who: p.id });
+    if (p.people > 0) this.say(`${p.name} 没用完的 ${p.people} 人作废`, { who: p.id });
     const keptBefore = p.hand.map((c) => c.uid);
     p.money = 0;
     p.people = 0;

@@ -14,13 +14,14 @@ Deal one schedule card face up to each idol. Each card shows a type (drama, vari
 
 Starting with the first player and going clockwise, each player takes one full turn.
 
-1. **Base pay.** Take money tokens by your tier. 三线 gets 0, 二线 gets 1, 一线 gets 2. This money must be spent this turn.
+1. **Base pay.** Take money tokens by your tier. 三线 gets 0, 二线 gets 1, 一线 gets 2. Add any money you saved last turn.
 2. **Play cards.** Play cards from your hand in any order.
    - Fan cards add money or people for this turn.
    - Action cards and materials do what they say.
    - To follow your schedule, place people tokens on your schedule card. You need at least the number it shows. You may place extra people. Extra people help you win the schedule contest in Phase 4.
 3. **Buy cards.** Spend any money you have left to buy cards from the market. You may buy as many as you can pay for. Bought cards go to your discard pile.
-4. **Clean up.** Put all played cards in your discard pile. Materials you played leave the game instead. Unspent money and people are lost.
+4. **Clean up.** Put all played cards in your discard pile. Materials you played leave the game instead.
+   - **Unspent money is saved** for your next turn, minus 1 (the fan club's running costs). Unspent people are lost.
    - Cards you did not play stay in your hand. You can save them for a later turn.
    - Anti-fans (黑粉) cannot be kept. Put any anti-fans in your hand in your discard pile.
    - Draw 5 new cards. If your deck runs out, shuffle your discard pile to make a new deck.

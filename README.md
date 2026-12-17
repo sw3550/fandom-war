@@ -4,7 +4,12 @@ A deck-building card game about rival fan groups. Each player runs the fan club 
 
 The game treats fandom as a form of political mobilization. Players are fan leaders (粉头). They organize people, assign tasks, set the message, and pick the enemy. Alliances form and break as the game goes on.
 
-**Status** v0.4. A playable web version against AI opponents. All numbers are placeholders for playtesting.
+**Status** v0.5. A playable web version against AI opponents. All numbers are placeholders for playtesting.
+
+New in v0.5
+
+- Unspent money is saved for your next turn, minus 1 coin per turn. People are still lost.
+- The review record is now called **动态**. The side panel of latest events is called 最近动态.
 
 New in v0.4
 
@@ -14,7 +19,7 @@ New in v0.3
 
 - Unplayed cards stay in your hand. After drawing at the end of your turn, discard down to 7 cards. Anti-fans cannot be kept.
 - A how-to-play guide on the start screen (第一次玩？先看怎么玩).
-- **动态**, a review record of the whole game. It lists every turn of every player, with the hand, money, market and each choice. Open it from the top bar or the end screen and download it as a `.md` file.
+- **动态** (first called 超话考古), a review record of the whole game. It lists every turn of every player, with the hand, money, market and each choice. Open it from the top bar or the end screen and download it as a `.md` file.
 
 ## Play
 

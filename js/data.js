@@ -18,6 +18,8 @@ export const CONFIG = {
   // Unplayed cards stay in hand. After drawing at the end of a turn,
   // a player with more than this many cards discards down to it.
   handLimit: 7,
+  // Unspent money is saved for your next turn, minus this much (后援会开销).
+  savingsFee: 1,
   heatToPromote: 10,
   heatAfterPromote: 0,
   heatAfterDemote: 5,

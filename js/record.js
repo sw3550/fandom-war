@@ -7,7 +7,7 @@ import {
 
 // The name shown on screen and in the file. Change it here.
 export const RECORD_NAME = '动态';
-export const RULES_VERSION = 'v0.4';
+export const RULES_VERSION = 'v0.5';
 
 // "路人粉 ×3、打榜" from a list of labels. Kept cards are marked.
 function groupCards(items) {
@@ -47,6 +47,7 @@ export function recordMarkdown(game, date = new Date()) {
   L.push('');
   L.push(`- **规则版本** ${RULES_VERSION}`);
   L.push(`- **抽牌规则** ${DRAW_MODES[game.drawMode].zh}。${DRAW_MODES[game.drawMode].short}`);
+  L.push(`- **存钱** 没花完的钱留到下回合，每回合扣 ${CONFIG.savingsFee} 块`);
   L.push(`- **玩家** ${game.players.map((p) => `${p.name}（${playerTag(p)}）`).join('，')}`);
   if (game.result) {
     const r = game.result;
@@ -77,17 +78,16 @@ export function recordMarkdown(game, date = new Date()) {
       const p = game.players[t.pid];
       L.push(`### ${p.name}（${playerTag(p)}）`);
       L.push('');
-      L.push(`- **开始时** ${TIER_NAMES[t.tier]}，热度 ${t.heat}，牌组 ${t.deckSize} 张，黑粉 ${t.antis}，底薪 ${t.basePay} 钱`);
+      L.push(`- **开始时** ${TIER_NAMES[t.tier]}，热度 ${t.heat}，牌组 ${t.deckSize} 张，黑粉 ${t.antis}，存款 ${t.saved} 钱，底薪 ${t.basePay} 钱`);
       L.push(`- **手牌** ${groupCards(t.hand)}`);
       L.push(`- **市场** ${marketLine(t.market)}`);
-      const acts = t.actions.filter((a) => !a.includes('没用完的'));
+      const acts = t.actions.filter((a) => !a.includes('没用完的') && !/存下 \d+ 钱$/.test(a));
       L.push('- **做了什么**');
       if (acts.length) for (const a of acts) L.push(`  - ${a}`);
       else L.push('  - 什么都没做');
       const ends = [];
-      if (t.leftMoney || t.leftPeople) {
-        ends.push(`作废 ${[t.leftMoney ? `${t.leftMoney} 钱` : '', t.leftPeople ? `${t.leftPeople} 人` : ''].filter(Boolean).join('、')}`);
-      }
+      if (t.leftMoney) ends.push(`剩 ${t.leftMoney} 钱，扣 ${CONFIG.savingsFee} 块后存下 ${t.savedNext} 钱`);
+      if (t.leftPeople) ends.push(`作废 ${t.leftPeople} 人`);
       ends.push(`留在手里 ${groupCards(t.kept)}`);
       if (t.discarded.length) ends.push(`超过上限弃掉 ${groupCards(t.discarded)}`);
       L.push(`- **结束时** ${ends.join('；')}`);
@@ -104,11 +104,11 @@ export function recordMarkdown(game, date = new Date()) {
 
   L.push('## 最后局面');
   L.push('');
-  L.push('| 爱豆 | 谁 | 咖位 | 热度 | 牌组 | 黑粉 |');
-  L.push('|---|---|---|---|---|---|');
+  L.push('| 爱豆 | 谁 | 咖位 | 热度 | 牌组 | 黑粉 | 存款 |');
+  L.push('|---|---|---|---|---|---|---|');
   const ranked = game.players.slice().sort((a, b) => game.score(b) - game.score(a));
   for (const p of ranked) {
-    L.push(`| ${p.name} | ${playerTag(p)} | ${TIER_NAMES[p.tier]} | ${p.heat} | ${game.allCards(p).length} | ${game.antiCount(p)} |`);
+    L.push(`| ${p.name} | ${playerTag(p)} | ${TIER_NAMES[p.tier]} | ${p.heat} | ${game.allCards(p).length} | ${game.antiCount(p)} | ${p.saved} |`);
   }
   L.push('');
   L.push('## 我的复盘');

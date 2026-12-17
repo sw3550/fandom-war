@@ -6,7 +6,7 @@
 //   fighter  搞事型  buys and plays black materials and lift-and-trash
 //   builder  囤卡型  buys strong fans early, pushes heat later
 
-import { CARDS } from './data.js';
+import { CARDS, CONFIG } from './data.js';
 
 const has = (p, id) => p.hand.some((c) => c.id === id);
 const firstOf = (p, id) => p.hand.find((c) => c.id === id);
@@ -36,8 +36,9 @@ function wantsToChart(game, p) {
   return p.money < 4;
 }
 
-function chooseBuy(game, p) {
-  const m = p.money;
+// The AI's buy wishes in order. With anyCost, cost is ignored (stock still counts).
+function chooseBuy(game, p, anyCost = false) {
+  const m = anyCost ? Infinity : p.money;
   const all = game.allCards(p);
   const rnd = game.rng();
   const can = (id) => game.marketCount(id) > 0 && CARDS[id].cost <= m;
@@ -154,8 +155,18 @@ export function aiTakeTurn(game, pid) {
     }
   }
 
-  // 9. Buy.
-  for (let guard = 0; guard < 6 && p.money >= 2; guard++) {
+  // 9. Save up instead, if the card it wants most costs 5 or more and it can
+  //    afford it next turn after the savings fee.
+  const top = chooseBuy(game, p, true);
+  let saving = false;
+  if (top) {
+    const cost = CARDS[top].cost;
+    const afterFee = p.money - CONFIG.savingsFee;
+    saving = cost >= 5 && cost > p.money && p.money >= 3 && cost - afterFee <= 4;
+  }
+
+  // 10. Buy.
+  for (let guard = 0; !saving && guard < 6 && p.money >= 2; guard++) {
     const id = chooseBuy(game, p);
     if (!id) break;
     game.buy(pid, id);
