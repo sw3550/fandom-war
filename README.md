@@ -4,7 +4,11 @@ A deck-building card game about rival fan groups. Each player runs the fan club 
 
 The game treats fandom as a form of political mobilization. Players are fan leaders (粉头). They organize people, assign tasks, set the message, and pick the enemy. Alliances form and break as the game goes on.
 
-**Status** v0.5. A playable web version against AI opponents. All numbers are placeholders for playtesting.
+**Status** v0.6. A playable web version against AI opponents. All numbers are placeholders for playtesting.
+
+New in v0.6
+
+- The starting deck is 8 Passerby Fans. The 2 Chart Voting (打榜) cards are gone, because 打榜 is already sold in the market.
 
 New in v0.5
 

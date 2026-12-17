@@ -4,7 +4,7 @@ Action cards go back to your discard pile after use, so you can use them again l
 
 | Card | 中文 | Cost | In market | Effect |
 |---|---|---|---|---|
-| Chart Voting | 打榜 | 2 | 10 (plus 2 per starter deck) | Spend up to 3 money. Gain that much heat. |
+| Chart Voting | 打榜 | 2 | 10 | Spend up to 3 money. Gain that much heat. |
 | Lift-and-Trash | 拉踩 | 4 | 8 | Spend 1 person. Choose one rival idol and lower its heat by 2. Choose any one idol (your own is allowed) and raise its heat by 2. Gain 1 anti-fan. |
 | Charity | 公益 | 3 | 8 | Spend 2 money. Remove up to 2 anti-fans from your hand or discard pile from the game. Gain 1 heat. |
 

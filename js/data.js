@@ -24,7 +24,7 @@ export const CONFIG = {
   heatAfterPromote: 0,
   heatAfterDemote: 5,
   maxRounds: 12,
-  starter: { fan_passerby: 8, act_chart: 2 },
+  starter: { fan_passerby: 8 },
 };
 
 // cat: fan | anti | action | black | red

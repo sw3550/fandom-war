@@ -90,3 +90,22 @@ With 3 players, attacks drop from 3.7 to 2.5 per game. Attacking costs more in �
     | Win rate, climber / fighter / builder | 1.50 / 0.91 / 0.59 | 1.73 / 0.92 / 0.35 |
 
     塌房级 is now bought about once every two games (it was almost never bought). Attacks drop because the AI skips cheap black materials while it saves. These numbers say more about the AI's saving rule than about the money rule itself.
+
+## v0.6
+
+27. **The starting deck is 8 Passerby Fans, with no 打榜.** After a test game, the 打榜 cards in the starting deck felt like a copy of the 打榜 sold in the market. Taking them out also means every card in the opening hand gives money or people, which helps the goal set for v0.5. In the first rounds a player should be able to take a small schedule and still buy a cheap card. 打榜 stays in the market (10 copies, cost 2).
+
+    AI test numbers, 500 games, 4 players, 抽 5 张
+
+    | | Before | After |
+    |---|---|---|
+    | Average rounds | 9.2 | 11.9 |
+    | Games ended by 顶流 | 95% | 14% |
+    | Cards bought per game | 11 | 36 |
+    | Heat from 打榜 per game | 48 | 0 |
+    | Attacks per game | 4.3 | 12.8 |
+    | Win rate, climber / fighter / builder | 1.50 / 0.91 / 0.59 | 1.31 / 0.56 / 1.13 |
+
+    补到 5 张 gives almost the same numbers. A 10-card deck of 路人粉 was also tested and was no different from 8.
+
+    The economy now turns. Players buy three times as many cards, and fighting goes up a lot. But 打榜 was the main source of heat. The AI almost never buys it from the market, so heat now comes only from schedules and red materials, and most games run out at round 12 before anyone holds 顶流. Open question: should games be allowed to run long, or should heat come faster in another way?
